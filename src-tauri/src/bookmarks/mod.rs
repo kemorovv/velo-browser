@@ -192,31 +192,28 @@ pub fn search_bookmarks(db: &Database, query: &str) -> Result<Vec<Bookmark>, DbE
 pub fn export_html(db: &Database) -> Result<String, DbError> {
     let tree = list_all(db)?;
     let mut out = String::from(
-        "<!DOCTYPE NETSCAPE-Bookmark-file-1>
-         <META HTTP-EQUIV="Content-Type" CONTENT="text/html; charset=UTF-8">
-         <TITLE>Закладки VELO</TITLE>
-         <H1>Закладки VELO</H1>
-<DL><p>
-",
+        "<!DOCTYPE NETSCAPE-Bookmark-file-1>\n\
+         <META HTTP-EQUIV=\"Content-Type\" CONTENT=\"text/html; charset=UTF-8\">\n\
+         <TITLE>Закладки VELO</TITLE>\n\
+         <H1>Закладки VELO</H1>\n\
+         <DL><p>\n",
     );
 
     for folder in &tree.folders {
-        out.push_str(&format!("  <DT><H3>{}</H3>
-  <DL><p>
-", escape_html(&folder.name)));
+        out.push_str(&format!(
+            "  <DT><H3>{}</H3>\n  <DL><p>\n",
+            escape_html(&folder.name)
+        ));
         for bm in tree.bookmarks.iter().filter(|b| b.folder_id == folder.id) {
             out.push_str(&format!(
-                "    <DT><A HREF="{}">{}</A>
-",
+                "    <DT><A HREF=\"{}\">{}</A>\n",
                 escape_html(&bm.url),
                 escape_html(&bm.title)
             ));
         }
-        out.push_str("  </DL><p>
-");
+        out.push_str("  </DL><p>\n");
     }
-    out.push_str("</DL><p>
-");
+    out.push_str("</DL><p>\n");
     Ok(out)
 }
 
@@ -229,7 +226,7 @@ pub fn import_html(db: &Database, html: &str, target_folder_id: &str) -> Result<
     db.with_tx(|tx| {
         while let Some(a_pos) = lower[cursor..].find("<a ") {
             let start = cursor + a_pos;
-            let Some(href_rel) = lower[start..].find("href="") else {
+            let Some(href_rel) = lower[start..].find("href=\"") else {
                 break;
             };
             let href_start = start + href_rel + 6;
