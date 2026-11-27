@@ -13,32 +13,46 @@
   A lightweight, minimalist, private Windows 10/11 (x64) desktop web browser built with Rust, Tauri 2, React, TypeScript, SQLite, and Microsoft Edge WebView2.
 </p>
 
-> **Current Version:** `0.1.0-dev` (Source-complete Windows release candidate; requires compilation and runtime verification on Windows 10/11 x64 — see [TESTING.md](TESTING.md) and [TODO.md](TODO.md)).
+> **Current Version:** `1.1.0` — see [CHANGELOG.md](CHANGELOG.md). Download the installer from [Releases](https://github.com/kemorovv/velo-browser/releases/latest).
+
+## Screenshots
+
+| New tab | Address bar suggestions |
+|---|---|
+| ![New tab page](docs/screenshots/01-newtab-light.png) | ![Omnibox suggestions](docs/screenshots/02-omnibox-suggestions.png) |
+
+| Browser menu | Password manager |
+|---|---|
+| ![Browser menu](docs/screenshots/03-browser-menu.png) | ![Password manager](docs/screenshots/04-passwords.png) |
+
+| Downloads | Settings |
+|---|---|
+| ![Downloads](docs/screenshots/05-downloads.png) | ![Settings](docs/screenshots/06-settings.png) |
 
 ## Philosophy & Privacy
 - **No built-in AI:** Zero AI assistants, chatbots, API keys, or AI background services.
 - **Zero telemetry or ads:** No analytics, tracking pixels, sponsored tiles, or background phone-home requests.
 - **100% local storage:** Bookmarks, history, settings, downloads, and quick-access tiles live locally in SQLite (`velo.db`).
+- **Local password vault:** Website passwords are encrypted with AES-256-GCM under a key derived from your master password via Argon2id. The key never touches disk.
 
 ## Features
-- **Real Independent Tabs (WebView2):** Multi-webview Tauri 2 architecture — no `<iframe>` simulation. Includes tab reorder, duplicate, close, and `Ctrl+Shift+T` restore.
+- **Real Independent Tabs (WebView2):** Multi-webview Tauri 2 architecture — no `<iframe>` simulation. Includes tab reorder, duplicate, close, per-tab context menu, and `Ctrl+Shift+T` restore.
+- **Fluid, considered motion:** a shared motion system (duration/easing tokens, transform-and-opacity-only animation) covers menus, tabs, page transitions, cards, spinners and download progress — and automatically collapses to instant when Windows reports `prefers-reduced-motion`.
+- **Address Bar & Search:** Direct URL navigation, automatic HTTPS upgrade, configurable search engines (Google, Bing, DuckDuckGo, Startpage), and **ranked suggestions** from your own bookmarks, history and quick-access tiles with keyboard navigation.
+- **Password Manager** (`Ctrl+Shift+P`): Argon2id + AES-256-GCM vault, master-password lock/unlock, strength meter, reveal/copy/delete, clipboard auto-clear.
 - **Russian-First Minimalist UI:** Designed around the official three-color palette (Midnight `#111827`, Periwinkle `#8B9EFF`, Cloud `#F4F7FF`) with instant **Light**, **Dark**, and **System** theme switching.
-- **Address Bar & Search:** Direct URL navigation, automatic HTTPS upgrade, and configurable search engines (Google, Bing, DuckDuckGo, Startpage).
 - **Offline New Tab Page:** Official VELO logo & wordmark, greeting/date, customizable quick-access shortcuts, frequently visited, and recently visited sites.
-- **Bookmarks Manager:** Nested folders, search, persistent bookmark bar, and Netscape HTML import/export.
+- **Bookmarks Manager:** Nested folders, search, persistent bookmark bar with context menu, and Netscape HTML import/export.
 - **Browsing History:** Date-grouped history, search, single-entry deletion, and period clearing (hour, day, week, month, all).
-- **Real Download Manager:** Native WebView2 download events, custom download folder, open file, and reveal in Windows Explorer.
+- **Real Download Manager:** Native WebView2 download events, live progress bars, custom download folder, open file, and reveal in Windows Explorer.
 - **Private Browsing:** Isolated temporary WebView2 `data_directory` + `incognito(true)`, cleaned up automatically on exit.
-- **17 Standard Keyboard Shortcuts:** `Ctrl+T`, `Ctrl+W`, `Ctrl+Shift+T`, `Ctrl+L`, `Ctrl+R`, `Ctrl+D`, `Ctrl+H`, `Ctrl+J`, `Ctrl+F`, `Ctrl+Tab`, `Ctrl+Shift+Tab`, `Alt+Left`, `Alt+Right`, `Ctrl+Plus`, `Ctrl+Minus`, `Ctrl+0`, `F11`.
+- **18 Standard Keyboard Shortcuts:** `Ctrl+T`, `Ctrl+W`, `Ctrl+Shift+T`, `Ctrl+L`, `Ctrl+R`, `Ctrl+D`, `Ctrl+H`, `Ctrl+J`, `Ctrl+Shift+P`, `Ctrl+F`, `Ctrl+Tab`, `Ctrl+Shift+Tab`, `Alt+Left`, `Alt+Right`, `Ctrl+Plus`, `Ctrl+Minus`, `Ctrl+0`, `F11`.
 
 ## Technology Stack
 - **Backend:** Rust, Tauri 2 (`unstable` multi-webview), `rusqlite` (bundled SQLite), `webview2-com`
 - **Frontend:** React 18, TypeScript 5, Vite 6, CSS design tokens
 - **Rendering Engine:** Microsoft Edge WebView2 Runtime
 - **Installer:** Tauri NSIS Windows x64 installer (`Russian` & `English`)
-
-## Screenshots
-*(Capture screenshots on Windows 10/11 x64 after running `npm run tauri:dev` and place them in `docs/screenshots/`.)*
 
 ## Requirements (Windows 10 / 11 x64)
 - Windows 10 (1809+) or Windows 11 x64
@@ -52,14 +66,20 @@
 ```
 Detailed Russian instructions are available in [INSTALLATION_RU.md](INSTALLATION_RU.md) and [README_RU.md](README_RU.md).
 
+Regenerate the screenshots with the installed build:
+```powershell
+.\scripts\capture-screenshots.ps1
+```
+
 ## Known Limitations
-- Because this repository was assembled in an offline Linux environment, Windows compilation (`cargo build` / `tauri build`), WebView2 runtime testing, and RAM/CPU benchmarks must be executed on a Windows 10/11 x64 machine before tagging `v1.0.0`.
+- Form autofill on third-party pages is not implemented; passwords are saved and managed through VELO's own UI (`Ctrl+Shift+P`) rather than an injected content script.
 - The optional local filter list blocks top-level navigations matching user-configured domains; it is not a full subresource ad-blocker.
+- Download progress is exact when the server supplies `Content-Length`; otherwise VELO shows an indeterminate bar rather than a guessed percentage.
 
 ## Roadmap
-- Run Windows x64 compilation, manual QA checklist, and `scripts/benchmark-velo.ps1`
-- Tag and publish `v1.0.0` with signed NSIS installer on GitHub Releases
-- Add optional vertical tabs and per-site permissions UI
+- Per-site permissions UI and optional vertical tabs
+- On-page password autofill via an isolated content script
+- Signed installer (EV code signing) to remove the SmartScreen warning
 
 ## License
 MIT — see [LICENSE](LICENSE).
