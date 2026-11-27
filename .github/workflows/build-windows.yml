@@ -1,0 +1,90 @@
+name: Build VELO Browser Windows x64 Installer
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - main
+
+permissions:
+  contents: read
+
+jobs:
+  build-windows-nsis:
+    name: Build VELO_Setup.exe (Windows x64)
+    runs-on: windows-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js 20 LTS
+        uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+
+      - name: Setup Rust stable (x86_64-pc-windows-msvc)
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: x86_64-pc-windows-msvc
+
+      - name: Cache Cargo & Rust build artifacts
+        uses: swatinem/rust-cache@v2
+        with:
+          workspaces: "./src-tauri -> target"
+
+      - name: Install frontend dependencies
+        run: npm install
+
+      - name: Typecheck React + TypeScript frontend
+        run: npm run typecheck
+
+      - name: Build React + TypeScript frontend
+        run: npm run build
+
+      - name: Run Rust unit tests
+        working-directory: src-tauri
+        run: cargo test
+
+      - name: Build Tauri Windows x64 application & NSIS installer
+        run: npm run tauri:build
+
+      - name: Verify NSIS installer, copy to release/VELO_Setup.exe, and compute SHA-256
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = "Stop"
+          $nsisDir = "src-tauri/target/release/bundle/nsis"
+          if (-not (Test-Path $nsisDir)) {
+            throw "NSIS bundle directory not found: $nsisDir"
+          }
+          $installer = Get-ChildItem -Path $nsisDir -Filter "*-setup.exe" | Select-Object -First 1
+          if (-not $installer) {
+            throw "No *-setup.exe NSIS installer found in $nsisDir"
+          }
+
+          New-Item -ItemType Directory -Force -Path "release" | Out-Null
+          $dest = "release/VELO_Setup.exe"
+          Copy-Item -Path $installer.FullName -Destination $dest -Force
+
+          if (-not (Test-Path $dest) -or (Get-Item $dest).Length -le 0) {
+            throw "Failed to create non-empty $dest"
+          }
+
+          $hash = (Get-FileHash -Path $dest -Algorithm SHA256).Hash
+          "$hash  VELO_Setup.exe" | Out-File -FilePath "release/SHA256SUMS.txt" -Encoding ascii
+
+          Write-Host "Verified installer: $dest"
+          Write-Host "Source file:        $($installer.Name)"
+          Write-Host "Size (bytes):       $((Get-Item $dest).Length)"
+          Write-Host "SHA-256:            $hash"
+
+      - name: Upload VELO_Setup.exe artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: VELO_Setup-windows-x64
+          path: |
+            release/VELO_Setup.exe
+            release/SHA256SUMS.txt
+            BUILD_REPORT.md
+          retention-days: 30
+          if-no-files-found: error

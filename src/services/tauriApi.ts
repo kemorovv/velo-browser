@@ -1,0 +1,101 @@
+import { invoke } from "@tauri-apps/api/core";
+import { listen, type UnlistenFn } from "@tauri-apps/api/event";
+import { getCurrentWindow } from "@tauri-apps/api/window";
+import type {
+  Bookmark,
+  BookmarkFolder,
+  BookmarkTree,
+  BrowserSettings,
+  DownloadItem,
+  HistoryEntry,
+  QuickAccessItem,
+  RuntimeInfo,
+  TabInfo,
+  TabsSnapshot,
+} from "../types/browser";
+
+export const api = {
+  // Tabs & navigation
+  getTabsState: () => invoke<TabsSnapshot>("get_tabs_state"),
+  createTab: (url?: string, isPrivate?: boolean) =>
+    invoke<TabInfo>("create_tab", { url: url ?? null, isPrivate: isPrivate ?? false }),
+  navigateTab: (tabId: string, input: string) =>
+    invoke<TabInfo>("navigate_tab", { tabId, input }),
+  switchTab: (tabId: string) => invoke<void>("switch_tab", { tabId }),
+  closeTab: (tabId: string) => invoke<void>("close_tab", { tabId }),
+  duplicateTab: (tabId: string) => invoke<TabInfo>("duplicate_tab", { tabId }),
+  reorderTabs: (fromIndex: number, toIndex: number) =>
+    invoke<void>("reorder_tabs", { fromIndex, toIndex }),
+  restoreClosedTab: () => invoke<TabInfo | null>("restore_closed_tab"),
+  goBack: (tabId: string) => invoke<void>("tab_go_back", { tabId }),
+  goForward: (tabId: string) => invoke<void>("tab_go_forward", { tabId }),
+  reloadTab: (tabId: string) => invoke<void>("tab_reload", { tabId }),
+  setZoom: (tabId: string, zoomFactor: number) =>
+    invoke<number>("tab_set_zoom", { tabId, zoomFactor }),
+  findInPage: (tabId: string, query: string) =>
+    invoke<void>("tab_find_in_page", { tabId, query }),
+  setChromeHeight: (height: number) => invoke<void>("set_chrome_height", { height }),
+
+  // Bookmarks
+  getBookmarks: () => invoke<BookmarkTree>("get_bookmarks"),
+  addBookmark: (folderId: string, title: string, url: string, favicon?: string | null) =>
+    invoke<Bookmark>("add_bookmark", { folderId, title, url, favicon: favicon ?? null }),
+  updateBookmark: (id: string, title: string, url: string, folderId: string) =>
+    invoke<void>("update_bookmark", { id, title, url, folderId }),
+  deleteBookmark: (id: string) => invoke<void>("delete_bookmark", { id }),
+  createBookmarkFolder: (name: string, parentId?: string | null) =>
+    invoke<BookmarkFolder>("create_bookmark_folder", { name, parentId: parentId ?? null }),
+  renameBookmarkFolder: (id: string, name: string) =>
+    invoke<void>("rename_bookmark_folder", { id, name }),
+  deleteBookmarkFolder: (id: string) => invoke<void>("delete_bookmark_folder", { id }),
+  searchBookmarks: (query: string) => invoke<Bookmark[]>("search_bookmarks", { query }),
+  exportBookmarksHtml: () => invoke<string>("export_bookmarks_html"),
+  importBookmarksHtml: (html: string, folderId: string) =>
+    invoke<number>("import_bookmarks_html", { html, folderId }),
+
+  // History & quick access
+  getHistory: (query?: string, limit?: number) =>
+    invoke<HistoryEntry[]>("get_history", { query: query ?? null, limit: limit ?? 300 }),
+  getFrequentlyVisited: (limit = 8) =>
+    invoke<HistoryEntry[]>("get_frequently_visited", { limit }),
+  deleteHistoryEntry: (id: number) => invoke<void>("delete_history_entry", { id }),
+  clearHistory: (period: string) => invoke<number>("clear_history", { period }),
+  getQuickAccess: () => invoke<QuickAccessItem[]>("get_quick_access"),
+  saveQuickAccess: (id: string | null, title: string, url: string) =>
+    invoke<QuickAccessItem>("save_quick_access", { id, title, url }),
+  deleteQuickAccess: (id: string) => invoke<void>("delete_quick_access", { id }),
+  reorderQuickAccess: (orderedIds: string[]) =>
+    invoke<void>("reorder_quick_access", { orderedIds }),
+
+  // Downloads
+  getDownloads: () => invoke<DownloadItem[]>("get_downloads"),
+  removeDownload: (id: string) => invoke<void>("remove_download", { id }),
+  cancelDownload: (id: string) => invoke<void>("cancel_download", { id }),
+  clearDownloads: () => invoke<void>("clear_downloads"),
+  openDownloadFile: (path: string) => invoke<void>("open_download_file", { path }),
+  openDownloadFolder: (path: string) => invoke<void>("open_download_folder", { path }),
+
+  // Settings & runtime info
+  getSettings: () => invoke<BrowserSettings>("get_settings"),
+  updateSettings: (newSettings: BrowserSettings) =>
+    invoke<BrowserSettings>("update_settings", { newSettings }),
+  resetSettings: () => invoke<BrowserSettings>("reset_settings"),
+  getRuntimeInfo: () => invoke<RuntimeInfo>("get_runtime_info"),
+
+  // Events
+  onTabsUpdated: (cb: (snap: TabsSnapshot) => void): Promise<UnlistenFn> =>
+    listen<TabsSnapshot>("velo:tabs-updated", (e) => cb(e.payload)),
+  onDownloadsUpdated: (cb: () => void): Promise<UnlistenFn> =>
+    listen("velo:downloads-updated", () => cb()),
+
+  // Window controls
+  minimizeWindow: () => getCurrentWindow().minimize(),
+  toggleMaximizeWindow: () => getCurrentWindow().toggleMaximize(),
+  closeWindow: () => getCurrentWindow().close(),
+  toggleFullscreen: async () => {
+    const win = getCurrentWindow();
+    const isFs = await win.isFullscreen();
+    await win.setFullscreen(!isFs);
+  },
+  startDragging: () => getCurrentWindow().startDragging(),
+};

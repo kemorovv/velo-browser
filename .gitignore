@@ -1,0 +1,43 @@
+# Dependencies
+node_modules/
+.pnpm-store/
+
+# Frontend build outputs
+dist/
+dist-ssr/
+*.local
+
+# Rust / Tauri build outputs
+src-tauri/target/
+poc-webview2/target/
+*.exe
+*.msi
+*.nsis
+
+# Local user data, databases, and logs
+*.db
+*.db-wal
+*.db-shm
+*.sqlite
+*.sqlite3
+velo-profile/
+velo-private-*/
+logs/
+*.log
+
+# Secrets and environment files
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+*.pfx
+
+# OS & Editor files
+.DS_Store
+Thumbs.db
+desktop.ini
+.vscode/
+.idea/
+*.swp
+*.swo

@@ -1,0 +1,10 @@
+<!doctype html>
+<html lang="ru">
+<head><meta charset="utf-8"><title>VELO PoC</title></head>
+<body style="margin:0;font-family:Segoe UI,sans-serif;background:#111827;color:#F4F7FF;display:flex;align-items:center;gap:8px;padding:8px 12px;height:48px;box-sizing:border-box;">
+  <strong>VELO WebView2 PoC</strong>
+  <button onclick="window.__TAURI_INTERNALS__.invoke('poc_navigate', { url: 'https://example.com' })">Example.com</button>
+  <button onclick="window.__TAURI_INTERNALS__.invoke('poc_navigate', { url: 'https://www.rust-lang.org' })">Rust-lang.org</button>
+  <button onclick="window.__TAURI_INTERNALS__.invoke('poc_destroy')">Закрыть WebView</button>
+</body>
+</html>

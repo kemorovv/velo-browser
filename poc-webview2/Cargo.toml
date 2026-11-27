@@ -1,0 +1,12 @@
+[package]
+name = "velo-webview2-poc"
+version = "0.1.0"
+edition = "2021"
+description = "Phase 2 Proof of Concept: Real Tauri 2 multi-webview / WebView2 child view navigation, resize, and safe destruction."
+
+[dependencies]
+tauri = { version = "2", features = ["unstable"] }
+url = "2.5"
+
+[build-dependencies]
+tauri-build = { version = "2", features = [] }
