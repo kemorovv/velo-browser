@@ -188,6 +188,23 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({ settings, onUpdate, 
                   </span>
                 </label>
 
+                <div
+                  style={{
+                    padding: 12,
+                    borderRadius: 10,
+                    background: "var(--velo-surface-secondary)",
+                    fontSize: 12.5,
+                    color: "var(--velo-text-secondary)",
+                  }}
+                >
+                  <div style={{ fontWeight: 600, color: "var(--velo-text)", marginBottom: 4 }}>
+                    Хранилище паролей
+                  </div>
+                  Пароли шифруются AES-256-GCM; ключ выводится из мастер-пароля через Argon2id и
+                  никогда не записывается на диск. Управление — на странице{" "}
+                  <strong>Пароли</strong> (Ctrl+Shift+P).
+                </div>
+
                 <div>
                   <button
                     className="velo-btn-secondary"
@@ -276,12 +293,15 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({ settings, onUpdate, 
                   </div>
                 </div>
                 <div style={{ fontSize: 13.5 }}>
-                  <div>Версия: <strong>{runtime?.appVersion ?? "0.1.0-dev"}</strong></div>
-                  <div>Сборка: <strong>{runtime?.buildNumber ?? "2026.11.27"}</strong></div>
+                  <div>Версия: <strong>{runtime?.appVersion ?? "1.1.0"}</strong></div>
+                  <div>Сборка: <strong>{runtime?.buildNumber ?? "2026.11.28"}</strong></div>
                   <div>WebView2 Runtime: <strong>{runtime?.webview2Version ?? "—"}</strong></div>
                   <div>Платформа: <strong>{runtime?.platform ?? "Windows x64"}</strong></div>
                   <div>Лицензия: <strong>MIT</strong></div>
-                  <div>Репозиторий: <strong>https://github.com/USERNAME/velo-browser</strong></div>
+                  <div>
+                    Репозиторий:{" "}
+                    <strong>https://github.com/kemorovv/velo-browser</strong>
+                  </div>
                 </div>
               </div>
             )}

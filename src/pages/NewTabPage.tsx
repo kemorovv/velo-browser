@@ -1,8 +1,13 @@
-import React, { useEffect, useState } from "react";
-import { Search, Plus, Trash2, Settings, Clock, TrendingUp, Shield } from "lucide-react";
+import React, { useEffect, useRef, useState } from "react";
+import { Search, Plus, Trash2, Settings, Clock, TrendingUp, Shield, KeyRound } from "lucide-react";
 import type { HistoryEntry, QuickAccessItem } from "../types/browser";
 import { api } from "../services/tauriApi";
 import veloIcon from "../assets/velo-icon.png";
+import {
+  AddressSuggestions,
+  useSuggestions,
+  useSuggestionKeynav,
+} from "../components/AddressSuggestions";
 
 interface NewTabPageProps {
   isPrivate: boolean;
@@ -30,6 +35,22 @@ export const NewTabPage: React.FC<NewTabPageProps> = ({
   const [adding, setAdding] = useState(false);
   const [newTitle, setNewTitle] = useState("");
   const [newUrl, setNewUrl] = useState("");
+  const [editing, setEditing] = useState(false);
+  const inputRef = useRef<HTMLInputElement>(null);
+
+  const suggestions = useSuggestions(query, editing);
+
+  const acceptSuggestion = (item: { url: string }) => {
+    setEditing(false);
+    setQuery("");
+    onNavigate(item.url);
+  };
+
+  const { activeIndex, setActiveIndex, handleKeyDown } = useSuggestionKeynav(
+    suggestions,
+    acceptSuggestion,
+    () => setEditing(false)
+  );
 
   const loadData = async () => {
     try {
@@ -68,7 +89,7 @@ export const NewTabPage: React.FC<NewTabPageProps> = ({
   };
 
   return (
-    <div className="velo-page-viewport">
+    <div className="velo-page-viewport velo-page-enter">
       <div className="velo-container" style={{ maxWidth: 820 }}>
         <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 32 }}>
           <div>
@@ -81,7 +102,6 @@ export const NewTabPage: React.FC<NewTabPageProps> = ({
             <Settings size={15} /> Настройки
           </button>
         </div>
-
         <div style={{ textAlign: "center", marginBottom: 32 }}>
           <img
             src={veloIcon}
@@ -117,35 +137,60 @@ export const NewTabPage: React.FC<NewTabPageProps> = ({
           </div>
         )}
 
-        <form
-          onSubmit={(e) => {
-            e.preventDefault();
-            if (query.trim()) onNavigate(query.trim());
-          }}
-          style={{
-            display: "flex",
-            alignItems: "center",
-            gap: 10,
-            padding: "10px 16px",
-            background: "var(--velo-surface)",
-            border: "1px solid var(--velo-border)",
-            borderRadius: 14,
-            boxShadow: "var(--velo-shadow-sm)",
-            marginBottom: 32,
-          }}
-        >
-          <Search size={18} color="var(--velo-text-secondary)" />
-          <input
-            className="velo-address-input"
-            style={{ fontSize: 15 }}
-            value={query}
-            onChange={(e) => setQuery(e.target.value)}
-            placeholder="Поиск в интернете или ввод адреса сайта..."
-          />
-          <button type="submit" className="velo-btn-primary">
-            Перейти
-          </button>
-        </form>
+        <div style={{ position: "relative", marginBottom: 32 }}>
+          <form
+            onSubmit={(e) => {
+              e.preventDefault();
+              if (query.trim()) {
+                setEditing(false);
+                onNavigate(query.trim());
+              }
+            }}
+            style={{
+              display: "flex",
+              alignItems: "center",
+              gap: 10,
+              padding: "10px 16px",
+              background: "var(--velo-surface)",
+              border: "1px solid var(--velo-border)",
+              borderRadius: 14,
+              boxShadow: "var(--velo-shadow-sm)",
+            }}
+          >
+            <Search size={18} color="var(--velo-text-secondary)" />
+            <input
+              ref={inputRef}
+              className="velo-address-input"
+              style={{ fontSize: 15 }}
+              value={query}
+              onChange={(e) => {
+                setQuery(e.target.value);
+                setEditing(true);
+              }}
+              onFocus={() => setEditing(true)}
+              onBlur={() => window.setTimeout(() => setEditing(false), 120)}
+              onKeyDown={(e) => {
+                if (handleKeyDown(e)) return;
+                if (e.key === "Escape") setEditing(false);
+              }}
+              placeholder="Поиск в интернете или ввод адреса сайта..."
+              aria-autocomplete="list"
+            />
+            <button type="submit" className="velo-btn-primary">
+              Перейти
+            </button>
+          </form>
+
+          {editing && (
+            <AddressSuggestions
+              items={suggestions}
+              activeIndex={activeIndex}
+              query={query}
+              onHover={setActiveIndex}
+              onPick={(item) => acceptSuggestion(item)}
+            />
+          )}
+        </div>
 
         {/* Quick access */}
         <section style={{ marginBottom: 28 }}>
@@ -178,7 +223,7 @@ export const NewTabPage: React.FC<NewTabPageProps> = ({
             </form>
           )}
 
-          <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(150px, 1fr))", gap: 12 }}>
+          <div className="velo-stagger" style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(150px, 1fr))", gap: 12 }}>
             {quickItems.map((item) => (
               <div
                 key={item.id}

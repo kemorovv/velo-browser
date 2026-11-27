@@ -1,29 +1,104 @@
-import React, { useState } from "react";
-import { Plus, X, Minus, Square, Shield, Copy } from "lucide-react";
+import React, { useCallback, useRef, useState } from "react";
+import { Plus, X, Minus, Square, Shield, Copy, RotateCw, Globe, Columns2 } from "lucide-react";
 import type { TabInfo } from "../types/browser";
 import { api } from "../services/tauriApi";
+import { Popover, MenuItem, MenuSeparator } from "./ui/Popover";
 import veloIcon from "../assets/velo-icon.png";
 
 interface TabBarProps {
   tabs: TabInfo[];
   activeTabId: string | null;
+  favicons: Record<string, string>;
   onSelectTab: (id: string) => void;
   onCloseTab: (id: string) => void;
   onDuplicateTab: (id: string) => void;
   onNewTab: () => void;
   onReorderTabs: (from: number, to: number) => void;
+  onCloseOtherTabs: (keepId: string) => void;
+  onReloadTab: (id: string) => void;
 }
+
+interface ContextState {
+  tabId: string;
+  tab: TabInfo;
+  anchor: { x: number; y: number; width: number; height: number };
+}
+
+/** Extracts the bare host so we can look up a cached favicon. */
+function hostOf(url: string): string {
+  try {
+    const u = new URL(url);
+    return u.hostname;
+  } catch {
+    return "";
+  }
+}
+
+const TabIcon: React.FC<{ tab: TabInfo; favicons: Record<string, string> }> = ({
+  tab,
+  favicons,
+}) => {
+  if (tab.isLoading) {
+    return <span className="velo-spin-arc" aria-label="Загрузка" />;
+  }
+  if (tab.isPrivate) {
+    return <Shield size={13} color="var(--velo-accent)" />;
+  }
+
+  const host = hostOf(tab.url);
+  const data = host ? favicons[host] : undefined;
+  if (data) {
+    return <img src={data} alt="" className="velo-tab-favicon" draggable={false} />;
+  }
+  if (tab.isInternal || !host) {
+    return <img src={veloIcon} alt="" className="velo-tab-favicon" draggable={false} />;
+  }
+  return <Globe size={13} color="var(--velo-text-secondary)" />;
+};
 
 export const TabBar: React.FC<TabBarProps> = ({
   tabs,
   activeTabId,
+  favicons,
   onSelectTab,
   onCloseTab,
   onDuplicateTab,
   onNewTab,
   onReorderTabs,
+  onCloseOtherTabs,
+  onReloadTab,
 }) => {
   const [dragIndex, setDragIndex] = useState<number | null>(null);
+  const [dropIndex, setDropIndex] = useState<number | null>(null);
+  const [context, setContext] = useState<ContextState | null>(null);
+  const [closing, setClosing] = useState<Set<string>>(new Set());
+  const timers = useRef<Map<string, number>>(new Map());
+
+  /**
+   * Plays the collapse animation before the tab actually disappears, so closing
+   * a tab reads as a motion rather than an instant pop. The backend call happens
+   * immediately though — the animation is purely visual.
+   */
+  const closeWithAnimation = useCallback(
+    (id: string) => {
+      onCloseTab(id);
+      setClosing((prev) => new Set(prev).add(id));
+      const existing = timers.current.get(id);
+      if (existing) window.clearTimeout(existing);
+      timers.current.set(
+        id,
+        window.setTimeout(() => {
+          setClosing((prev) => {
+            const next = new Set(prev);
+            next.delete(id);
+            return next;
+          });
+          timers.current.delete(id);
+        }, 170)
+      );
+    },
+    [onCloseTab]
+  );
 
   return (
     <div
@@ -45,28 +120,46 @@ export const TabBar: React.FC<TabBarProps> = ({
               aria-selected={isActive}
               draggable
               onDragStart={() => setDragIndex(idx)}
-              onDragOver={(e) => e.preventDefault()}
-              onDrop={() => {
+              onDragOver={(e) => {
+                e.preventDefault();
+                setDropIndex(idx);
+              }}
+              onDragLeave={() => setDropIndex((d) => (d === idx ? null : d))}
+              onDrop={(e) => {
+                e.preventDefault();
                 if (dragIndex !== null && dragIndex !== idx) {
                   onReorderTabs(dragIndex, idx);
                 }
                 setDragIndex(null);
+                setDropIndex(null);
               }}
               onClick={() => onSelectTab(tab.id)}
               onAuxClick={(e) => {
                 if (e.button === 1) {
                   e.preventDefault();
-                  onCloseTab(tab.id);
+                  closeWithAnimation(tab.id);
                 }
               }}
-              className={`velo-tab ${isActive ? "active" : ""} ${tab.isPrivate ? "private" : ""}`}
+              onContextMenu={(e) => {
+                e.preventDefault();
+                setContext({
+                  tabId: tab.id,
+                  tab,
+                  anchor: { x: e.clientX, y: e.clientY, width: 0, height: 0 },
+                });
+              }}
+              className={[
+                "velo-tab",
+                isActive ? "active" : "",
+                tab.isPrivate ? "private" : "",
+                closing.has(tab.id) ? "is-closing" : "",
+                dropIndex === idx && dragIndex !== null && dragIndex !== idx ? "velo-tab-drag-over" : "",
+              ]
+                .filter(Boolean)
+                .join(" ")}
               title={`${tab.title} — ${tab.url}`}
             >
-              {tab.isLoading ? (
-                <span className="velo-spinner" aria-label="Загрузка" />
-              ) : tab.isPrivate ? (
-                <Shield size={13} color="var(--velo-accent)" />
-              ) : null}
+              <TabIcon tab={tab} favicons={favicons} />
 
               <span className="velo-tab-title">{tab.title}</span>
 
@@ -86,7 +179,7 @@ export const TabBar: React.FC<TabBarProps> = ({
                 title="Закрыть вкладку (Ctrl+W)"
                 onClick={(e) => {
                   e.stopPropagation();
-                  onCloseTab(tab.id);
+                  closeWithAnimation(tab.id);
                 }}
               >
                 <X size={12} />
@@ -128,6 +221,62 @@ export const TabBar: React.FC<TabBarProps> = ({
           <X size={14} />
         </button>
       </div>
+
+      {context && (
+        <Popover
+          anchor={context.anchor}
+          placement="cursor"
+          minWidth={232}
+          label="Действия с вкладкой"
+          onClose={() => setContext(null)}
+        >
+          <MenuItem
+            icon={<Copy size={14} />}
+            label="Дублировать вкладку"
+            onSelect={() => {
+              onDuplicateTab(context.tabId);
+              setContext(null);
+            }}
+          />
+          <MenuItem
+            icon={<RotateCw size={14} />}
+            label="Перезагрузить"
+            hint="Ctrl+R"
+            onSelect={() => {
+              onReloadTab(context.tabId);
+              setContext(null);
+            }}
+          />
+          <MenuItem
+            icon={<Columns2 size={14} />}
+            label="Новая вкладка справа"
+            onSelect={() => {
+              onNewTab();
+              setContext(null);
+            }}
+          />
+          <MenuSeparator />
+          <MenuItem
+            icon={<X size={14} />}
+            label="Закрыть другие вкладки"
+            disabled={tabs.length < 2}
+            onSelect={() => {
+              onCloseOtherTabs(context.tabId);
+              setContext(null);
+            }}
+          />
+          <MenuItem
+            icon={<X size={14} />}
+            label="Закрыть вкладку"
+            hint="Ctrl+W"
+            danger
+            onSelect={() => {
+              closeWithAnimation(context.tabId);
+              setContext(null);
+            }}
+          />
+        </Popover>
+      )}
     </div>
   );
 };

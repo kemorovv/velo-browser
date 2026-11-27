@@ -99,3 +99,31 @@ export interface RuntimeInfo {
   platform: string;
   filterRulesCount: number;
 }
+
+export type SuggestionKind = "bookmark" | "history" | "quick_access" | "search";
+
+export interface Suggestion {
+  kind: SuggestionKind;
+  title: string;
+  url: string;
+  host: string;
+  visitCount: number;
+}
+
+export interface CredentialSummary {
+  id: string;
+  origin: string;
+  username: string;
+  createdAt: string;
+  updatedAt: string;
+  lastUsedAt: string | null;
+}
+
+export interface VaultStatus {
+  initialized: boolean;
+  unlocked: boolean;
+  credentialCount: number;
+  kdfMCost: number;
+  kdfTCost: number;
+  kdfPCost: number;
+}

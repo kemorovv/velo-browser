@@ -193,6 +193,13 @@ button {
   background: var(--velo-surface);
 }
 
+.velo-address-wrapper {
+  position: relative;
+  flex: 1;
+  min-width: 0;
+  display: flex;
+}
+
 .velo-address-form {
   flex: 1;
   display: flex;
@@ -385,3 +392,556 @@ button {
   animation: velo-spin 0.7s linear infinite;
   flex-shrink: 0;
 }
+
+/* ==========================================================================
+   Motion primitives — popovers, toasts, transitions
+   ========================================================================== */
+
+@keyframes velo-popover-in {
+  from {
+    opacity: 0;
+    transform: translateY(-4px) scale(0.985);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+@keyframes velo-popover-out {
+  from {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+  to {
+    opacity: 0;
+    transform: translateY(-3px) scale(0.99);
+  }
+}
+
+.velo-popover {
+  position: fixed;
+  z-index: 1000;
+  background: var(--velo-surface);
+  border: 1px solid var(--velo-border);
+  border-radius: var(--velo-radius-md);
+  box-shadow: var(--velo-shadow-md);
+  padding: 6px;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  transform-origin: top right;
+  animation: velo-popover-in var(--velo-dur-2) var(--velo-ease-out) both;
+  /* Promote to its own layer so the entrance animation never repaints siblings. */
+  will-change: transform, opacity;
+}
+
+.velo-popover.is-closing {
+  animation: velo-popover-out 120ms var(--velo-ease-in-out) both;
+  pointer-events: none;
+}
+
+.velo-menu-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 8px 10px;
+  border-radius: var(--velo-radius-sm);
+  font-size: 13px;
+  color: var(--velo-text);
+  text-align: left;
+  width: 100%;
+  transition: background var(--velo-dur-1) var(--velo-ease-out),
+    color var(--velo-dur-1) var(--velo-ease-out);
+}
+
+.velo-menu-item:hover,
+.velo-menu-item:focus-visible {
+  background: var(--velo-surface-secondary);
+  outline: none;
+}
+
+.velo-menu-item[disabled] {
+  opacity: 0.45;
+  cursor: default;
+}
+
+.velo-menu-item.is-danger {
+  color: var(--velo-danger);
+}
+.velo-menu-item.is-danger:hover {
+  background: color-mix(in srgb, var(--velo-danger) 12%, transparent);
+}
+
+.velo-menu-item-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+.velo-menu-sep {
+  height: 1px;
+  margin: 4px 6px;
+  background: var(--velo-border);
+}
+
+.velo-shortcut-hint {
+  font-size: 11px;
+  color: var(--velo-text-secondary);
+  flex-shrink: 0;
+}
+
+/* Toasts */
+@keyframes velo-toast-in {
+  from {
+    opacity: 0;
+    transform: translateY(10px) scale(0.97);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+@keyframes velo-toast-out {
+  to {
+    opacity: 0;
+    transform: translateY(4px) scale(0.98);
+  }
+}
+
+.velo-toast-stack {
+  position: fixed;
+  right: 18px;
+  bottom: 18px;
+  z-index: 2000;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  pointer-events: none;
+}
+
+.velo-toast {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  max-width: 380px;
+  padding: 10px 14px;
+  border-radius: var(--velo-radius-md);
+  background: var(--velo-surface);
+  border: 1px solid var(--velo-border);
+  box-shadow: var(--velo-shadow-md);
+  font-size: 13px;
+  color: var(--velo-text);
+  animation: velo-toast-in var(--velo-dur-2) var(--velo-ease-spring) both;
+  will-change: transform, opacity;
+}
+
+.velo-toast.is-leaving {
+  animation: velo-toast-out 160ms var(--velo-ease-in-out) both;
+}
+
+.velo-toast--success svg {
+  color: #16A34A;
+}
+.velo-toast--error svg {
+  color: var(--velo-danger);
+}
+.velo-toast--info svg {
+  color: var(--velo-accent);
+}
+
+/* ==========================================================================
+   Address bar suggestions
+   ========================================================================== */
+
+@keyframes velo-suggest-in {
+  from {
+    opacity: 0;
+    transform: translateY(-6px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.velo-suggestions {
+  position: absolute;
+  top: calc(100% + 6px);
+  left: 0;
+  right: 0;
+  z-index: 900;
+  background: var(--velo-surface);
+  border: 1px solid var(--velo-border);
+  border-radius: var(--velo-radius-md);
+  box-shadow: var(--velo-shadow-md);
+  padding: 5px;
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  animation: velo-suggest-in var(--velo-dur-2) var(--velo-ease-out) both;
+  will-change: transform, opacity;
+}
+
+.velo-suggestion {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 7px 9px;
+  border-radius: var(--velo-radius-sm);
+  font-size: 13px;
+  color: var(--velo-text);
+  text-align: left;
+  width: 100%;
+  min-width: 0;
+  transition: background var(--velo-dur-1) var(--velo-ease-out);
+}
+
+.velo-suggestion.is-active,
+.velo-suggestion:hover {
+  background: var(--velo-surface-secondary);
+}
+
+.velo-suggestion-icon {
+  flex-shrink: 0;
+  color: var(--velo-text-secondary);
+  display: inline-flex;
+}
+
+.velo-suggestion.is-active .velo-suggestion-icon {
+  color: var(--velo-accent);
+}
+
+.velo-suggestion-title {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.velo-suggestion-title mark {
+  background: transparent;
+  color: var(--velo-accent);
+  font-weight: 650;
+}
+
+.velo-suggestion-host {
+  flex-shrink: 0;
+  font-size: 11.5px;
+  color: var(--velo-text-secondary);
+  max-width: 45%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* ==========================================================================
+   Tab strip motion
+   ========================================================================== */
+
+@keyframes velo-tab-in {
+  from {
+    opacity: 0;
+    transform: translateY(-3px) scaleX(0.94);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scaleX(1);
+  }
+}
+
+.velo-tab {
+  position: relative;
+  animation: velo-tab-in var(--velo-dur-2) var(--velo-ease-spring) both;
+  transition: background var(--velo-dur-2) var(--velo-ease-out),
+    color var(--velo-dur-2) var(--velo-ease-out),
+    box-shadow var(--velo-dur-2) var(--velo-ease-out),
+    border-color var(--velo-dur-2) var(--velo-ease-out);
+  will-change: transform, opacity;
+}
+
+.velo-tab.is-closing {
+  animation: velo-tab-collapse 160ms var(--velo-ease-in-out) both;
+  pointer-events: none;
+}
+
+@keyframes velo-tab-collapse {
+  to {
+    opacity: 0;
+    transform: scaleX(0.6);
+    max-width: 0;
+    min-width: 0;
+    padding-left: 0;
+    padding-right: 0;
+    margin-right: -4px;
+  }
+}
+
+.velo-tab-drag-over {
+  box-shadow: inset 2px 0 0 var(--velo-accent);
+}
+
+.velo-tab-favicon {
+  width: 14px;
+  height: 14px;
+  border-radius: 3px;
+  flex-shrink: 0;
+  animation: velo-favicon-in var(--velo-dur-2) var(--velo-ease-out) both;
+}
+
+@keyframes velo-favicon-in {
+  from {
+    opacity: 0;
+    transform: scale(0.8);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+/* Loading spinner: a soft conic arc rather than a hard bordered circle. */
+.velo-spin-arc {
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  flex-shrink: 0;
+  background: conic-gradient(from 0deg, transparent 0deg, var(--velo-accent) 320deg);
+  -webkit-mask: radial-gradient(farthest-side, transparent calc(100% - 2.5px), #000 calc(100% - 2.5px));
+  mask: radial-gradient(farthest-side, transparent calc(100% - 2.5px), #000 calc(100% - 2.5px));
+  animation: velo-spin 0.65s linear infinite;
+}
+
+/* The refresh icon spins in place while a page is loading. */
+.velo-icon-btn.is-spinning svg {
+  animation: velo-spin 0.65s linear infinite;
+}
+
+.velo-icon-spin {
+  animation: velo-spin 1s linear infinite;
+}
+
+/* ==========================================================================
+   Page load progress bar
+   ========================================================================== */
+
+.velo-progress {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 2px;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+.velo-progress-fill {
+  height: 100%;
+  width: 100%;
+  transform-origin: left center;
+  background: linear-gradient(90deg, var(--velo-accent), #A4B3FF);
+  transition: transform var(--velo-dur-4) var(--velo-ease-out),
+    opacity var(--velo-dur-3) var(--velo-ease-out);
+  will-change: transform, opacity;
+}
+
+/* ==========================================================================
+   Page transitions
+   ========================================================================== */
+
+@keyframes velo-page-in {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.velo-page-enter {
+  animation: velo-page-in var(--velo-dur-3) var(--velo-ease-out) both;
+}
+
+@keyframes velo-card-in {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.velo-stagger > * {
+  animation: velo-card-in var(--velo-dur-3) var(--velo-ease-out) both;
+}
+
+/* Cap the cascade at six steps: beyond that a list feels slow, not polished. */
+.velo-stagger > *:nth-child(1) { animation-delay: 0ms; }
+.velo-stagger > *:nth-child(2) { animation-delay: 28ms; }
+.velo-stagger > *:nth-child(3) { animation-delay: 56ms; }
+.velo-stagger > *:nth-child(4) { animation-delay: 84ms; }
+.velo-stagger > *:nth-child(5) { animation-delay: 112ms; }
+.velo-stagger > *:nth-child(6) { animation-delay: 140ms; }
+.velo-stagger > *:nth-child(n + 7) { animation-delay: 160ms; }
+
+/* ==========================================================================
+   Download cards
+   ========================================================================== */
+
+.velo-dl-bar {
+  position: relative;
+  height: 4px;
+  border-radius: 999px;
+  background: var(--velo-surface-secondary);
+  overflow: hidden;
+  margin-top: 8px;
+}
+
+.velo-dl-bar-fill {
+  position: absolute;
+  inset: 0;
+  transform-origin: left center;
+  border-radius: 999px;
+  background: linear-gradient(90deg, var(--velo-accent), #A4B3FF);
+  transition: transform var(--velo-dur-3) var(--velo-ease-out);
+  will-change: transform;
+}
+
+/* Indeterminate state: used when the server sends no Content-Length, so we
+ * animate honest motion instead of inventing a percentage. */
+@keyframes velo-dl-indeterminate {
+  0% {
+    transform: translateX(-100%) scaleX(0.35);
+  }
+  100% {
+    transform: translateX(260%) scaleX(0.35);
+  }
+}
+
+.velo-dl-bar-fill.is-indeterminate {
+  animation: velo-dl-indeterminate 1.15s var(--velo-ease-in-out) infinite;
+  transform-origin: left center;
+}
+
+@keyframes velo-dl-done {
+  0% {
+    transform: scaleX(1);
+    opacity: 1;
+  }
+  60% {
+    opacity: 1;
+  }
+  100% {
+    transform: scaleX(1);
+    opacity: 0;
+  }
+}
+
+.velo-dl-badge {
+  position: relative;
+}
+
+.velo-dl-badge-dot {
+  position: absolute;
+  top: 3px;
+  right: 3px;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--velo-accent);
+  box-shadow: 0 0 0 0 rgba(139, 158, 255, 0.6);
+  animation: velo-pulse 1.6s var(--velo-ease-in-out) infinite;
+}
+
+@keyframes velo-pulse {
+  0% {
+    box-shadow: 0 0 0 0 rgba(139, 158, 255, 0.55);
+  }
+  70% {
+    box-shadow: 0 0 0 6px rgba(139, 158, 255, 0);
+  }
+  100% {
+    box-shadow: 0 0 0 0 rgba(139, 158, 255, 0);
+  }
+}
+
+/* ==========================================================================
+   Password manager
+   ========================================================================== */
+
+.velo-vault-hero {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  gap: 10px;
+  padding: 34px 24px;
+}
+
+.velo-vault-avatar {
+  width: 54px;
+  height: 54px;
+  border-radius: 16px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background: color-mix(in srgb, var(--velo-accent) 14%, transparent);
+  color: var(--velo-accent);
+}
+
+.velo-strength {
+  display: flex;
+  gap: 4px;
+  margin-top: 6px;
+}
+
+.velo-strength-seg {
+  height: 4px;
+  flex: 1;
+  border-radius: 999px;
+  background: var(--velo-surface-secondary);
+  transition: background var(--velo-dur-2) var(--velo-ease-out);
+}
+
+.velo-strength-seg.is-on-weak { background: var(--velo-danger); }
+.velo-strength-seg.is-on-fair { background: #F59E0B; }
+.velo-strength-seg.is-on-good { background: #16A34A; }
+
+.velo-cred-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 11px 14px;
+  border-radius: var(--velo-radius-md);
+  border: 1px solid var(--velo-border);
+  background: var(--velo-surface);
+  transition: border-color var(--velo-dur-2) var(--velo-ease-out),
+    box-shadow var(--velo-dur-2) var(--velo-ease-out);
+}
+
+.velo-cred-row:hover {
+  border-color: color-mix(in srgb, var(--velo-accent) 40%, var(--velo-border));
+  box-shadow: var(--velo-shadow-sm);
+}
+
+.velo-mono {
+  font-family: "Cascadia Mono", "Consolas", ui-monospace, monospace;
+  font-size: 12.5px;
+  user-select: text;
+}
+
+/* Generic focus treatment so keyboard users can see where they are. */
+:focus-visible {
+  outline: none;
+  box-shadow: var(--velo-focus-ring);
+  border-radius: var(--velo-radius-sm);
+}
+

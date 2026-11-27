@@ -6,12 +6,15 @@ import type {
   BookmarkFolder,
   BookmarkTree,
   BrowserSettings,
+  CredentialSummary,
   DownloadItem,
   HistoryEntry,
   QuickAccessItem,
   RuntimeInfo,
+  Suggestion,
   TabInfo,
   TabsSnapshot,
+  VaultStatus,
 } from "../types/browser";
 
 export const api = {
@@ -81,6 +84,27 @@ export const api = {
     invoke<BrowserSettings>("update_settings", { newSettings }),
   resetSettings: () => invoke<BrowserSettings>("reset_settings"),
   getRuntimeInfo: () => invoke<RuntimeInfo>("get_runtime_info"),
+
+  // Omnibox suggestions
+  getSuggestions: (query: string, limit = 8) =>
+    invoke<Suggestion[]>("get_suggestions", { query, limit }),
+
+  // Password vault
+  vaultStatus: () => invoke<VaultStatus>("vault_status"),
+  vaultCreate: (masterPassword: string) => invoke<VaultStatus>("vault_create", { masterPassword }),
+  vaultUnlock: (masterPassword: string) => invoke<VaultStatus>("vault_unlock", { masterPassword }),
+  vaultLock: () => invoke<VaultStatus>("vault_lock"),
+  listCredentials: (origin?: string | null) =>
+    invoke<CredentialSummary[]>("list_credentials", { origin: origin ?? null }),
+  saveCredential: (origin: string, username: string, password: string) =>
+    invoke<CredentialSummary>("save_credential", { origin, username, password }),
+  revealCredential: (id: string) => invoke<string>("reveal_credential", { id }),
+  deleteCredential: (id: string) => invoke<void>("delete_credential", { id }),
+  exportVault: () => invoke<string>("export_vault"),
+
+  // Favicon cache
+  getFavicons: (hosts: string[]) => invoke<[string, string][]>("get_favicons", { hosts }),
+  cacheFavicon: (host: string, data: string) => invoke<void>("cache_favicon", { host, data }),
 
   // Events
   onTabsUpdated: (cb: (snap: TabsSnapshot) => void): Promise<UnlistenFn> =>

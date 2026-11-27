@@ -8,10 +8,13 @@ import { BookmarksPage } from "../pages/BookmarksPage";
 import { HistoryPage } from "../pages/HistoryPage";
 import { DownloadsPage } from "../pages/DownloadsPage";
 import { SettingsPage } from "../pages/SettingsPage";
+import { PasswordsPage } from "../pages/PasswordsPage";
 import { ErrorPage } from "../pages/ErrorPage";
+import { ToastProvider } from "../components/ui/Toast";
 import { api } from "../services/tauriApi";
 import { useTheme } from "../hooks/useTheme";
 import { useShortcuts } from "../hooks/useShortcuts";
+import { useFavicons } from "../hooks/useFavicons";
 import type { Bookmark, BrowserSettings, TabInfo } from "../types/browser";
 
 const DEFAULT_SETTINGS: BrowserSettings = {
@@ -32,16 +35,18 @@ const DEFAULT_SETTINGS: BrowserSettings = {
   suspendInactiveTabs: true,
 };
 
-export const App: React.FC = () => {
+const AppInner: React.FC = () => {
   const [tabs, setTabs] = useState<TabInfo[]>([]);
   const [activeTabId, setActiveTabId] = useState<string | null>(null);
   const [settings, setSettings] = useState<BrowserSettings>(DEFAULT_SETTINGS);
   const [bookmarks, setBookmarks] = useState<Bookmark[]>([]);
   const [findOpen, setFindOpen] = useState(false);
   const [navError, setNavError] = useState<string | null>(null);
+  const [hasPendingDownloads, setHasPendingDownloads] = useState(false);
 
   const addressInputRef = useRef<HTMLInputElement>(null);
   const chromeRef = useRef<HTMLDivElement>(null);
+  const lastChromeHeight = useRef(0);
 
   useTheme(settings.theme, settings.density);
 
@@ -49,6 +54,8 @@ export const App: React.FC = () => {
     () => tabs.find((t) => t.id === activeTabId) ?? null,
     [tabs, activeTabId]
   );
+
+  const favicons = useFavicons(tabs);
 
   const loadBookmarks = useCallback(async () => {
     try {
@@ -77,13 +84,33 @@ export const App: React.FC = () => {
     };
   }, [loadBookmarks]);
 
-  // Synchronize exact chrome header height with native WebView2 child bounds
+  // Track whether any download is running, to show the toolbar pulse badge.
+  useEffect(() => {
+    const refresh = () => {
+      api
+        .getDownloads()
+        .then((items) => setHasPendingDownloads(items.some((d) => d.status === "in_progress")))
+        .catch(() => {});
+    };
+    refresh();
+    const unlistenPromise = api.onDownloadsUpdated(refresh);
+    return () => {
+      unlistenPromise.then((u) => u()).catch(() => {});
+    };
+  }, []);
+
+  // Synchronize the exact chrome header height with the native WebView2 child
+  // bounds. Skipping sub-pixel changes avoids a resize feedback loop where each
+  // layout pass nudges the height and triggers another pass.
   useEffect(() => {
     if (!chromeRef.current) return;
     const syncHeight = () => {
       if (!chromeRef.current) return;
       const h = chromeRef.current.getBoundingClientRect().height;
-      if (h > 0) api.setChromeHeight(Math.ceil(h)).catch(() => {});
+      if (h > 0 && Math.abs(h - lastChromeHeight.current) >= 1) {
+        lastChromeHeight.current = h;
+        api.setChromeHeight(Math.ceil(h)).catch(() => {});
+      }
     };
     syncHeight();
     const ro = new ResizeObserver(syncHeight);
@@ -122,50 +149,79 @@ export const App: React.FC = () => {
     loadBookmarks();
   }, [activeTab, bookmarks, loadBookmarks]);
 
-  useShortcuts({
-    onNewTab: () => api.createTab("velo://newtab", false),
-    onCloseTab: () => {
-      if (activeTabId) api.closeTab(activeTabId);
+  const handleZoom = useCallback(
+    (delta: number) => {
+      if (!activeTab) return;
+      const next = Math.min(3, Math.max(0.25, activeTab.zoomFactor + delta));
+      api.setZoom(activeTab.id, next).catch(() => {});
     },
-    onRestoreTab: () => api.restoreClosedTab(),
-    onFocusAddress: () => {
-      addressInputRef.current?.focus();
-      addressInputRef.current?.select();
+    [activeTab]
+  );
+
+  const handleCloseOtherTabs = useCallback(
+    async (keepId: string) => {
+      const others = tabs.filter((t) => t.id !== keepId);
+      await Promise.all(others.map((t) => api.closeTab(t.id).catch(() => {})));
+      await api.switchTab(keepId).catch(() => {});
     },
-    onReload: () => {
-      if (activeTabId) api.reloadTab(activeTabId);
-    },
-    onBookmarkPage: handleToggleBookmark,
-    onOpenHistory: () => handleNavigate("velo://history"),
-    onOpenDownloads: () => handleNavigate("velo://downloads"),
-    onToggleFind: () => setFindOpen((v) => !v),
-    onNextTab: () => {
-      if (tabs.length < 2 || !activeTabId) return;
-      const i = tabs.findIndex((t) => t.id === activeTabId);
-      api.switchTab(tabs[(i + 1) % tabs.length].id);
-    },
-    onPrevTab: () => {
-      if (tabs.length < 2 || !activeTabId) return;
-      const i = tabs.findIndex((t) => t.id === activeTabId);
-      api.switchTab(tabs[(i - 1 + tabs.length) % tabs.length].id);
-    },
-    onBack: () => {
-      if (activeTabId) api.goBack(activeTabId);
-    },
-    onForward: () => {
-      if (activeTabId) api.goForward(activeTabId);
-    },
-    onZoomIn: () => {
-      if (activeTab) api.setZoom(activeTab.id, activeTab.zoomFactor + 0.1);
-    },
-    onZoomOut: () => {
-      if (activeTab) api.setZoom(activeTab.id, activeTab.zoomFactor - 0.1);
-    },
-    onZoomReset: () => {
-      if (activeTab) api.setZoom(activeTab.id, 1.0);
-    },
-    onToggleFullscreen: () => api.toggleFullscreen(),
-  });
+    [tabs]
+  );
+
+  const handleToggleBookmarkBar = useCallback(() => {
+    setSettings((prev) => {
+      const next = { ...prev, showBookmarkBar: !prev.showBookmarkBar };
+      api.updateSettings(next).catch(() => {});
+      return next;
+    });
+  }, []);
+
+  // Stable handler object so useShortcuts does not re-subscribe every render.
+  const shortcuts = useMemo(
+    () => ({
+      onNewTab: () => api.createTab("velo://newtab", false),
+      onCloseTab: () => {
+        if (activeTabId) api.closeTab(activeTabId);
+      },
+      onRestoreTab: () => api.restoreClosedTab(),
+      onFocusAddress: () => {
+        addressInputRef.current?.focus();
+        addressInputRef.current?.select();
+      },
+      onReload: () => {
+        if (activeTabId) api.reloadTab(activeTabId);
+      },
+      onBookmarkPage: handleToggleBookmark,
+      onOpenHistory: () => handleNavigate("velo://history"),
+      onOpenDownloads: () => handleNavigate("velo://downloads"),
+      onOpenPasswords: () => handleNavigate("velo://passwords"),
+      onToggleFind: () => setFindOpen((v) => !v),
+      onNextTab: () => {
+        if (tabs.length < 2 || !activeTabId) return;
+        const i = tabs.findIndex((t) => t.id === activeTabId);
+        api.switchTab(tabs[(i + 1) % tabs.length].id);
+      },
+      onPrevTab: () => {
+        if (tabs.length < 2 || !activeTabId) return;
+        const i = tabs.findIndex((t) => t.id === activeTabId);
+        api.switchTab(tabs[(i - 1 + tabs.length) % tabs.length].id);
+      },
+      onBack: () => {
+        if (activeTabId) api.goBack(activeTabId);
+      },
+      onForward: () => {
+        if (activeTabId) api.goForward(activeTabId);
+      },
+      onZoomIn: () => handleZoom(0.1),
+      onZoomOut: () => handleZoom(-0.1),
+      onZoomReset: () => {
+        if (activeTab) api.setZoom(activeTab.id, 1.0);
+      },
+      onToggleFullscreen: () => api.toggleFullscreen(),
+    }),
+    [activeTabId, activeTab, tabs, handleToggleBookmark, handleNavigate, handleZoom]
+  );
+
+  useShortcuts(shortcuts);
 
   const renderInternalPage = () => {
     if (navError && activeTab) {
@@ -188,6 +244,8 @@ export const App: React.FC = () => {
         return <HistoryPage onOpenUrl={(u) => handleNavigate(u)} />;
       case "velo://downloads":
         return <DownloadsPage />;
+      case "velo://passwords":
+        return <PasswordsPage />;
       case "velo://settings":
         return (
           <SettingsPage
@@ -219,17 +277,23 @@ export const App: React.FC = () => {
         <TabBar
           tabs={tabs}
           activeTabId={activeTabId}
+          favicons={favicons}
           onSelectTab={(id) => api.switchTab(id)}
           onCloseTab={(id) => api.closeTab(id)}
           onDuplicateTab={(id) => api.duplicateTab(id)}
           onNewTab={() => api.createTab("velo://newtab", false)}
           onReorderTabs={(from, to) => api.reorderTabs(from, to)}
+          onCloseOtherTabs={handleCloseOtherTabs}
+          onReloadTab={(id) => api.reloadTab(id)}
         />
 
         <AddressBar
           activeTab={activeTab}
           inputRef={addressInputRef}
           isBookmarked={isCurrentBookmarked}
+          tabCount={tabs.length}
+          showBookmarkBar={settings.showBookmarkBar}
+          hasPendingDownloads={hasPendingDownloads}
           onNavigate={handleNavigate}
           onBack={() => activeTabId && api.goBack(activeTabId)}
           onForward={() => activeTabId && api.goForward(activeTabId)}
@@ -238,10 +302,21 @@ export const App: React.FC = () => {
           onOpenInternal={(page) => handleNavigate(page)}
           onNewPrivateTab={() => api.createTab("velo://newtab", true)}
           onRestoreClosedTab={() => api.restoreClosedTab()}
+          onCloseOtherTabs={() => activeTabId && handleCloseOtherTabs(activeTabId)}
+          onZoom={handleZoom}
+          onZoomReset={() => activeTab && api.setZoom(activeTab.id, 1.0)}
+          onToggleBookmarkBar={handleToggleBookmarkBar}
         />
 
         {settings.showBookmarkBar && (
-          <BookmarkBar bookmarks={bookmarks} onOpenUrl={(u) => handleNavigate(u)} />
+          <BookmarkBar
+            bookmarks={bookmarks}
+            onOpenUrl={(u) => handleNavigate(u)}
+            onDelete={async (id) => {
+              await api.deleteBookmark(id);
+              loadBookmarks();
+            }}
+          />
         )}
 
         {findOpen && activeTabId && (
@@ -256,3 +331,9 @@ export const App: React.FC = () => {
     </div>
   );
 };
+
+export const App: React.FC = () => (
+  <ToastProvider>
+    <AppInner />
+  </ToastProvider>
+);

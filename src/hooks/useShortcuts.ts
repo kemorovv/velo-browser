@@ -9,6 +9,7 @@ interface ShortcutHandlers {
   onBookmarkPage: () => void;
   onOpenHistory: () => void;
   onOpenDownloads: () => void;
+  onOpenPasswords: () => void;
   onToggleFind: () => void;
   onNextTab: () => void;
   onPrevTab: () => void;
@@ -74,6 +75,9 @@ export function useShortcuts(handlers: ShortcutHandlers) {
       } else if (key === "j") {
         e.preventDefault();
         handlers.onOpenDownloads();
+      } else if (key === "p" && e.shiftKey) {
+        e.preventDefault();
+        handlers.onOpenPasswords();
       } else if (key === "f") {
         e.preventDefault();
         handlers.onToggleFind();
