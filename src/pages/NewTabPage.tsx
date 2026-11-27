@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from "react";
-import { Search, Plus, Trash2, Settings, Clock, TrendingUp, Shield, KeyRound } from "lucide-react";
+import { Search, Plus, Trash2, Settings, Clock, TrendingUp, Shield } from "lucide-react";
 import type { HistoryEntry, QuickAccessItem } from "../types/browser";
 import { api } from "../services/tauriApi";
 import veloIcon from "../assets/velo-icon.png";
