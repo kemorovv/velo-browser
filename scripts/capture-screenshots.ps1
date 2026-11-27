@@ -158,6 +158,11 @@ $scenarios = [ordered]@{
         Focus-AddressBar
         Send-Keys "velo://settings{ENTER}" 1600
     }
+    "08-dark-newtab" = {
+        $null = Focus-AddressBar
+        Send-Keys "{ESC}" 300
+        Send-Keys "velo://newtab{ENTER}" 1500
+    }
     "07-bookmarks" = {
         Focus-AddressBar
         Send-Keys "velo://bookmarks{ENTER}" 1600

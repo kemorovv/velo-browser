@@ -29,6 +29,12 @@
 |---|---|
 | ![Downloads](docs/screenshots/05-downloads.png) | ![Settings](docs/screenshots/06-settings.png) |
 
+Both themes ship with the same layout and the same motion — only the palette changes:
+
+| Light | Dark |
+|---|---|
+| ![Light theme](docs/screenshots/01-newtab-light.png) | ![Dark theme](docs/screenshots/08-dark-newtab.png) |
+
 ## Philosophy & Privacy
 - **No built-in AI:** Zero AI assistants, chatbots, API keys, or AI background services.
 - **Zero telemetry or ads:** No analytics, tracking pixels, sponsored tiles, or background phone-home requests.
