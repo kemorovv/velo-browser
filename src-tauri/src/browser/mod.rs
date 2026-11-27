@@ -5,6 +5,7 @@ use crate::navigation;
 use crate::privacy::PrivacyManager;
 use crate::settings::{self, BrowserSettings};
 use crate::tabs::{TabInfo, TabManager};
+use crate::vault::VaultState;
 use serde::Serialize;
 use std::path::PathBuf;
 use std::sync::{Arc, Mutex};
@@ -30,6 +31,7 @@ pub struct AppState {
     pub settings: Mutex<BrowserSettings>,
     pub privacy: Mutex<PrivacyManager>,
     pub chrome_height: Mutex<f64>,
+    pub vault: Mutex<VaultState>,
 }
 
 impl AppState {
@@ -44,6 +46,7 @@ impl AppState {
             settings: Mutex::new(loaded_settings),
             privacy: Mutex::new(privacy),
             chrome_height: Mutex::new(112.0),
+            vault: Mutex::new(VaultState::default()),
         })
     }
 }

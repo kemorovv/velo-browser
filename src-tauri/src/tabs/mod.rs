@@ -51,6 +51,8 @@ impl TabManager {
             "История".to_string()
         } else if url == "velo://downloads" {
             "Загрузки".to_string()
+        } else if url == "velo://passwords" {
+            "Пароли".to_string()
         } else {
             url.clone()
         };

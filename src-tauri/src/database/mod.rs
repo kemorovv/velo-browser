@@ -6,6 +6,13 @@ use std::sync::Mutex;
 use thiserror::Error;
 
 const MIGRATION_001: &str = include_str!("../../migrations/001_init.sql");
+const MIGRATION_002: &str = include_str!("../../migrations/002_v1_1.sql");
+
+/// Ordered schema migrations. Each entry is `(version, sql)`; versions must be
+/// unique and monotonically increasing. Adding a new migration is append-only —
+/// never edit an already-released entry, or upgraded profiles will diverge from
+/// fresh ones.
+const MIGRATIONS: &[(i64, &str)] = &[(1, MIGRATION_001), (2, MIGRATION_002)];
 
 #[derive(Debug, Error)]
 pub enum DbError {
@@ -89,12 +96,16 @@ impl Database {
             )
             .unwrap_or(0);
 
-        if current_version < 1 {
-            tx.execute_batch(MIGRATION_001)?;
+        for (version, sql) in MIGRATIONS {
+            if *version <= current_version {
+                continue;
+            }
+            tx.execute_batch(sql)?;
             tx.execute(
-                "INSERT OR IGNORE INTO schema_migrations (version) VALUES (1);",
-                [],
+                "INSERT OR IGNORE INTO schema_migrations (version) VALUES (?1);",
+                [version],
             )?;
+            log::info!("Применена миграция схемы VELO №{version}.");
         }
 
         tx.commit()?;

@@ -4,7 +4,9 @@ use crate::downloads::{self, DownloadItem};
 use crate::history::{self, HistoryEntry, QuickAccessItem};
 use crate::navigation::{self, ResolvedTarget, SearchEngine};
 use crate::settings::{self, BrowserSettings};
+use crate::suggestions::{self, Suggestion};
 use crate::tabs::{self, TabInfo};
+use crate::vault::{self, CredentialSummary, VaultStatus};
 use serde::Serialize;
 use tauri::{AppHandle, Manager, State};
 
@@ -90,6 +92,7 @@ pub async fn navigate_tab(
                     "velo://bookmarks" => "Закладки".to_string(),
                     "velo://history" => "История".to_string(),
                     "velo://downloads" => "Загрузки".to_string(),
+                    "velo://passwords" => "Пароли".to_string(),
                     _ => if tab.is_private {
                         "Приватная вкладка".to_string()
                     } else {
@@ -496,6 +499,135 @@ pub fn reset_settings(state: State<'_, AppState>) -> Result<BrowserSettings, Str
     Ok(defaults)
 }
 
+// --- Password vault ---
+//
+// These are `async` on purpose: Argon2id derivation takes ~100-200 ms and would
+// otherwise block the WebView2 IPC thread, freezing the chrome UI mid-animation.
+
+#[tauri::command]
+pub fn vault_status(state: State<'_, AppState>) -> Result<VaultStatus, String> {
+    let v = state.vault.lock().map_err(|e| e.to_string())?;
+    vault::status(&state.db, &v).map_err(String::from)
+}
+
+#[tauri::command]
+pub async fn vault_create(app: AppHandle, master_password: String) -> Result<VaultStatus, String> {
+    let state = app.state::<AppState>();
+    let mut v = state.vault.lock().map_err(|e| e.to_string())?;
+    vault::create(&state.db, &mut v, &master_password).map_err(String::from)
+}
+
+#[tauri::command]
+pub async fn vault_unlock(app: AppHandle, master_password: String) -> Result<VaultStatus, String> {
+    let state = app.state::<AppState>();
+    let mut v = state.vault.lock().map_err(|e| e.to_string())?;
+    vault::unlock(&state.db, &mut v, &master_password).map_err(String::from)
+}
+
+#[tauri::command]
+pub fn vault_lock(state: State<'_, AppState>) -> Result<VaultStatus, String> {
+    let mut v = state.vault.lock().map_err(|e| e.to_string())?;
+    vault::lock(&state.db, &mut v).map_err(String::from)
+}
+
+#[tauri::command]
+pub fn list_credentials(
+    state: State<'_, AppState>,
+    origin: Option<String>,
+) -> Result<Vec<CredentialSummary>, String> {
+    let v = state.vault.lock().map_err(|e| e.to_string())?;
+    vault::list_credentials(&state.db, &v, origin.as_deref()).map_err(String::from)
+}
+
+#[tauri::command]
+pub fn save_credential(
+    state: State<'_, AppState>,
+    origin: String,
+    username: String,
+    password: String,
+) -> Result<CredentialSummary, String> {
+    let v = state.vault.lock().map_err(|e| e.to_string())?;
+    vault::save_credential(&state.db, &v, &origin, &username, &password).map_err(String::from)
+}
+
+#[tauri::command]
+pub fn reveal_credential(state: State<'_, AppState>, id: String) -> Result<String, String> {
+    let v = state.vault.lock().map_err(|e| e.to_string())?;
+    vault::reveal_credential(&state.db, &v, &id).map_err(String::from)
+}
+
+#[tauri::command]
+pub fn delete_credential(state: State<'_, AppState>, id: String) -> Result<(), String> {
+    let v = state.vault.lock().map_err(|e| e.to_string())?;
+    vault::delete_credential(&state.db, &v, &id).map_err(String::from)
+}
+
+#[tauri::command]
+pub fn export_vault(state: State<'_, AppState>) -> Result<String, String> {
+    let v = state.vault.lock().map_err(|e| e.to_string())?;
+    vault::export_envelope(&state.db, &v).map_err(String::from)
+}
+
+// --- Omnibox suggestions ---
+
+#[tauri::command]
+pub fn get_suggestions(
+    state: State<'_, AppState>,
+    query: String,
+    limit: Option<usize>,
+) -> Result<Vec<Suggestion>, String> {
+    let engine = {
+        let s = state.settings.lock().map_err(|e| e.to_string())?;
+        SearchEngine::from_str_or_default(&s.search_engine)
+    };
+    suggestions::suggest(&state.db, &query, &engine, limit.unwrap_or(8)).map_err(|e| e.to_string())
+}
+
+// --- Favicon cache ---
+
+/// Returns cached favicon data-URLs keyed by host. Missing hosts are simply absent.
+#[tauri::command]
+pub fn get_favicons(state: State<'_, AppState>, hosts: Vec<String>) -> Result<Vec<(String, String)>, String> {
+    if hosts.is_empty() {
+        return Ok(Vec::new());
+    }
+    state
+        .db
+        .with_conn(|conn| {
+            let mut stmt = conn.prepare("SELECT data FROM favicons WHERE host = ?1;")?;
+            let mut out = Vec::new();
+            for host in &hosts {
+                if let Ok(data) = stmt.query_row([host], |row| row.get::<_, String>(0)) {
+                    out.push((host.clone(), data));
+                }
+            }
+            Ok(out)
+        })
+        .map_err(|e| e.to_string())
+}
+
+/// Stores a favicon payload for a host. The happy path fetches over HTTPS in the
+/// frontend, so this never triggers a background network request on its own.
+#[tauri::command]
+pub fn cache_favicon(state: State<'_, AppState>, host: String, data: String) -> Result<(), String> {
+    // Guard against unbounded growth: favicons are tiny, but a hostile page could
+    // try to push megabytes through here.
+    if data.len() > 64 * 1024 {
+        return Err("Значок сайта слишком большой для кэша.".to_string());
+    }
+    state
+        .db
+        .with_conn(|conn| {
+            conn.execute(
+                "INSERT INTO favicons (host, data, fetched_at) VALUES (?1, ?2, datetime('now'))
+                 ON CONFLICT(host) DO UPDATE SET data = excluded.data, fetched_at = datetime('now');",
+                rusqlite::params![host, data],
+            )?;
+            Ok(())
+        })
+        .map_err(|e| e.to_string())
+}
+
 #[tauri::command]
 pub fn get_runtime_info(state: State<'_, AppState>) -> RuntimeInfo {
     let filter_rules_count = state
@@ -506,7 +638,7 @@ pub fn get_runtime_info(state: State<'_, AppState>) -> RuntimeInfo {
 
     RuntimeInfo {
         app_version: env!("CARGO_PKG_VERSION").to_string(),
-        build_number: "2026.11.27".to_string(),
+        build_number: "2026.11.28".to_string(),
         webview2_version: browser::detect_webview2_version(),
         platform: format!("{} {}", std::env::consts::OS, std::env::consts::ARCH),
         filter_rules_count,

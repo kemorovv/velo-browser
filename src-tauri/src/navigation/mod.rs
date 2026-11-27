@@ -60,6 +60,7 @@ pub fn resolve_address_input(input: &str, engine: &SearchEngine) -> Result<Resol
             | "velo://bookmarks"
             | "velo://history"
             | "velo://downloads"
+            | "velo://passwords"
             | "velo://error" => Ok(ResolvedTarget::Internal { page: normalized }),
             _ => Err("Неизвестная внутренняя страница VELO.".to_string()),
         };

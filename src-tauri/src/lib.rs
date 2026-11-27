@@ -7,7 +7,9 @@ pub mod history;
 pub mod navigation;
 pub mod privacy;
 pub mod settings;
+pub mod suggestions;
 pub mod tabs;
+pub mod vault;
 
 use browser::{AppState, CHROME_WEBVIEW_LABEL, MAIN_WINDOW_LABEL};
 use tauri::webview::WebviewBuilder;
@@ -109,6 +111,18 @@ pub fn run() {
             commands::get_settings,
             commands::update_settings,
             commands::reset_settings,
+            commands::vault_status,
+            commands::vault_create,
+            commands::vault_unlock,
+            commands::vault_lock,
+            commands::list_credentials,
+            commands::save_credential,
+            commands::reveal_credential,
+            commands::delete_credential,
+            commands::export_vault,
+            commands::get_suggestions,
+            commands::get_favicons,
+            commands::cache_favicon,
             commands::get_runtime_info,
         ])
         .build(tauri::generate_context!())
