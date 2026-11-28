@@ -46,6 +46,11 @@ actually work, a local password vault, and site suggestions in the address bar.
   on Escape, outside click, window blur, or item selection.
 - Chrome-height synchronisation no longer risks a resize feedback loop (sub-pixel
   changes are ignored).
+- WebView2 now receives VELO's native background color, and tab layout switches
+  show the incoming WebView before resizing the chrome, preventing a white flash.
+- Cursor-anchored context menus measure their unscaled layout box, remeasure after
+  layout changes, and flip/pin to the viewport so the menu button is never lost
+  above the top edge.
 - Bookmark HTML import/export string literals (broken since 0.1.0) compile and
   producible valid Netscape format.
 - Removed the `USERNAME` placeholder in the About panel.
