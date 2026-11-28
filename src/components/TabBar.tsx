@@ -229,7 +229,7 @@ export const TabBar: React.FC<TabBarProps> = ({
       {context && (
         <Popover
           anchor={context.anchor}
-          placement="cursor"
+          placement="bottom-start"
           minWidth={232}
           label="Действия с вкладкой"
           onClose={() => setContext(null)}

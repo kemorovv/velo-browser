@@ -55,7 +55,7 @@ export const BookmarkBar: React.FC<BookmarkBarProps> = ({
             width: context.rect.width,
             height: context.rect.height,
           }}
-          placement="cursor"
+          placement="bottom-start"
           minWidth={220}
           label="Действия с закладкой"
           onClose={() => setContext(null)}
