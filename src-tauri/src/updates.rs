@@ -1,5 +1,4 @@
 use serde::{Deserialize, Serialize};
-use std::path::PathBuf;
 use std::process::Command;
 use thiserror::Error;
 
@@ -86,11 +85,12 @@ pub async fn check() -> Result<UpdateInfo, UpdateError> {
     let asset = installer_asset(&release).ok_or(UpdateError::NoInstaller)?;
     let latest = release.tag_name.trim_start_matches('v').to_string();
     let current = env!("CARGO_PKG_VERSION").to_string();
+    let release_url = release.html_url.clone();
     Ok(UpdateInfo {
         current_version: current.clone(),
         latest_version: latest.clone(),
         update_available: is_newer(&current, &latest),
-        release_url: release.html_url,
+        release_url,
         installer_size: asset.size,
         published_at: release.published_at,
     })
@@ -114,6 +114,7 @@ pub async fn download_and_launch() -> Result<UpdateInfo, UpdateError> {
     let asset = installer_asset(&release).ok_or(UpdateError::NoInstaller)?;
     let latest = release.tag_name.trim_start_matches('v').to_string();
     let current = env!("CARGO_PKG_VERSION").to_string();
+    let release_url = release.html_url.clone();
     if !is_newer(&current, &latest) {
         return Err(UpdateError::NotNewer);
     }
@@ -155,7 +156,7 @@ pub async fn download_and_launch() -> Result<UpdateInfo, UpdateError> {
         current_version: current,
         latest_version: latest,
         update_available: true,
-        release_url: release.html_url,
+        release_url,
         installer_size: asset.size,
         published_at: release.published_at,
     })
