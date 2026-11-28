@@ -6,7 +6,7 @@ export function useTheme(theme: ThemeMode, density: DensityMode) {
     const root = document.documentElement;
     root.dataset.density = density;
 
-    const apply = (resolved: "light" | "dark") => {
+    const apply = (resolved: "light" | "dark" | "cream" | "black") => {
       root.dataset.theme = resolved;
     };
 

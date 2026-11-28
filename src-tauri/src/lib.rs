@@ -6,15 +6,26 @@ pub mod downloads;
 pub mod history;
 pub mod navigation;
 pub mod privacy;
+pub mod profile_bundle;
 pub mod settings;
 pub mod suggestions;
 pub mod tabs;
+pub mod updates;
 pub mod vault;
 
 use browser::{AppState, CHROME_WEBVIEW_LABEL, MAIN_WINDOW_LABEL};
 use tauri::webview::WebviewBuilder;
 use tauri::window::WindowBuilder;
 use tauri::{LogicalPosition, LogicalSize, Manager, RunEvent, WebviewUrl, WindowEvent};
+
+fn native_background_color(theme: &str) -> tauri::webview::Color {
+    match theme {
+        "black" => tauri::webview::Color(0, 0, 0, 255),
+        "cream" => tauri::webview::Color(243, 235, 221, 255),
+        "light" => tauri::webview::Color(244, 247, 255, 255),
+        _ => tauri::webview::Color(17, 24, 39, 255),
+    }
+}
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
@@ -42,6 +53,9 @@ pub fn run() {
                 mgr.create_tab_entry(initial_url, false);
             }
 
+            let native_bg = native_background_color(
+                &state.settings.lock().unwrap_or_else(|e| e.into_inner()).theme,
+            );
             app.manage(state);
 
             // Create frameless main window hosting `chrome-ui` and independent WebView2 tabs
@@ -52,7 +66,7 @@ pub fn run() {
                 .decorations(false)
                 .resizable(true)
                 .center()
-                .background_color(tauri::webview::Color(17, 24, 39, 255))
+                .background_color(native_bg)
                 .build()?;
 
             let _chrome = window.add_child(
@@ -124,6 +138,10 @@ pub fn run() {
             commands::get_suggestions,
             commands::get_favicons,
             commands::cache_favicon,
+            commands::export_profile_bundle,
+            commands::import_profile_bundle,
+            commands::check_for_updates,
+            commands::install_update,
             commands::get_runtime_info,
         ])
         .build(tauri::generate_context!())

@@ -142,10 +142,14 @@ export const TabBar: React.FC<TabBarProps> = ({
               }}
               onContextMenu={(e) => {
                 e.preventDefault();
+                const rect = e.currentTarget.getBoundingClientRect();
                 setContext({
                   tabId: tab.id,
                   tab,
-                  anchor: { x: e.clientX, y: e.clientY, width: 0, height: 0 },
+                  // Anchor the context menu to the tab itself rather than the
+                  // pointer. Pointer coordinates can land at the very top edge
+                  // and cause the menu to flip above the tab strip.
+                  anchor: { x: rect.left, y: rect.top, width: rect.width, height: rect.height },
                 });
               }}
               className={[

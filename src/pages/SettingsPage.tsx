@@ -24,6 +24,8 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({ settings, onUpdate, 
   const [section, setSection] = useState<SectionId>("general");
   const [runtime, setRuntime] = useState<RuntimeInfo | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
+  const [update, setUpdate] = useState<{ currentVersion: string; latestVersion: string; updateAvailable: boolean; releaseUrl: string; installerSize: number; publishedAt: string | null } | null>(null);
+  const [updateBusy, setUpdateBusy] = useState(false);
 
   useEffect(() => {
     api.getRuntimeInfo().then(setRuntime).catch(() => {});
@@ -124,6 +126,8 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({ settings, onUpdate, 
                     <option value="system">Системная (как в Windows)</option>
                     <option value="light">Светлая</option>
                     <option value="dark">Тёмная</option>
+                    <option value="cream">Кремовая</option>
+                    <option value="black">Black (OLED)</option>
                   </select>
                 </label>
 
@@ -203,6 +207,67 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({ settings, onUpdate, 
                   Пароли шифруются AES-256-GCM; ключ выводится из мастер-пароля через Argon2id и
                   никогда не записывается на диск. Управление — на странице{" "}
                   <strong>Пароли</strong> (Ctrl+Shift+P).
+                </div>
+
+                <div
+                  style={{
+                    padding: 12,
+                    borderRadius: 10,
+                    background: "var(--velo-surface-secondary)",
+                    fontSize: 12.5,
+                  }}
+                >
+                  <div style={{ fontWeight: 600, marginBottom: 6 }}>Офлайн-профиль</div>
+                  <div style={{ color: "var(--velo-text-secondary)", marginBottom: 10 }}>
+                    Экспорт создаёт зашифрованный файл с настройками, закладками, историей,
+                    быстрым доступом и зашифрованными данными vault. Пароль экспорта не сохраняется.
+                  </div>
+                  <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
+                    <button
+                      className="velo-btn-secondary"
+                      onClick={async () => {
+                        const password = window.prompt("Пароль для файла экспорта (не менее 8 символов):");
+                        if (!password) return;
+                        try {
+                          const bundle = await api.exportProfileBundle(password);
+                          const blob = new Blob([bundle], { type: "application/json" });
+                          const url = URL.createObjectURL(blob);
+                          const link = document.createElement("a");
+                          link.href = url;
+                          link.download = "velo-profile.vault.json";
+                          link.click();
+                          URL.revokeObjectURL(url);
+                          setNotice("Зашифрованный профиль экспортирован.");
+                        } catch (e) {
+                          setNotice(`Ошибка экспорта: ${String(e)}`);
+                        }
+                      }}
+                    >
+                      Экспортировать профиль
+                    </button>
+                    <label className="velo-btn-secondary" style={{ cursor: "pointer" }}>
+                      Импортировать профиль
+                      <input
+                        type="file"
+                        accept=".json,.vault.json,application/json"
+                        style={{ display: "none" }}
+                        onChange={async (e) => {
+                          const file = e.target.files?.[0];
+                          if (!file) return;
+                          const password = window.prompt("Пароль файла экспорта:");
+                          if (!password) return;
+                          try {
+                            const bundle = await file.text();
+                            const result = await api.importProfileBundle(password, bundle, false);
+                            setNotice(`Импортировано: закладок ${result.importedBookmarks}, паролей ${result.importedCredentials}.`);
+                          } catch (err) {
+                            setNotice(`Ошибка импорта: ${String(err)}`);
+                          }
+                          e.currentTarget.value = "";
+                        }}
+                      />
+                    </label>
+                  </div>
                 </div>
 
                 <div>
@@ -292,8 +357,66 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({ settings, onUpdate, 
                     </div>
                   </div>
                 </div>
+                <div
+                  style={{
+                    padding: 12,
+                    borderRadius: 10,
+                    background: "var(--velo-surface-secondary)",
+                    fontSize: 12.5,
+                  }}
+                >
+                  <div style={{ fontWeight: 600, marginBottom: 6 }}>Обновления</div>
+                  <div style={{ color: "var(--velo-text-secondary)", marginBottom: 10 }}>
+                    VELO проверяет только официальный стабильный релиз GitHub. Проверка запускается вручную.
+                  </div>
+                  <div style={{ display: "flex", gap: 8, flexWrap: "wrap", alignItems: "center" }}>
+                    <button
+                      className="velo-btn-secondary"
+                      disabled={updateBusy}
+                      onClick={async () => {
+                        setUpdateBusy(true);
+                        try {
+                          const info = await api.checkForUpdates();
+                          setUpdate(info);
+                          setNotice(info.updateAvailable ? `Доступна версия ${info.latestVersion}.` : "Установлена последняя версия.");
+                        } catch (e) {
+                          setNotice(`Ошибка проверки обновлений: ${String(e)}`);
+                        } finally {
+                          setUpdateBusy(false);
+                        }
+                      }}
+                    >
+                      {updateBusy ? "Проверяем…" : "Проверить обновления"}
+                    </button>
+                    {update?.updateAvailable && (
+                      <button
+                        className="velo-btn-primary"
+                        disabled={updateBusy}
+                        onClick={async () => {
+                          setUpdateBusy(true);
+                          try {
+                            await api.installUpdate();
+                            setNotice("Установщик скачан и запущен. Следуйте его инструкциям.");
+                          } catch (e) {
+                            setNotice(`Ошибка установки обновления: ${String(e)}`);
+                          } finally {
+                            setUpdateBusy(false);
+                          }
+                        }}
+                      >
+                        Установить {update.latestVersion}
+                      </button>
+                    )}
+                    {update && (
+                      <span style={{ color: "var(--velo-text-secondary)" }}>
+                        {update.updateAvailable ? `Новая версия: ${update.latestVersion}` : `Версия ${update.currentVersion} актуальна`}
+                      </span>
+                    )}
+                  </div>
+                </div>
+
                 <div style={{ fontSize: 13.5 }}>
-                  <div>Версия: <strong>{runtime?.appVersion ?? "1.1.0"}</strong></div>
+                  <div>Версия: <strong>{runtime?.appVersion ?? "1.2.0"}</strong></div>
                   <div>Сборка: <strong>{runtime?.buildNumber ?? "2026.11.28"}</strong></div>
                   <div>WebView2 Runtime: <strong>{runtime?.webview2Version ?? "—"}</strong></div>
                   <div>Платформа: <strong>{runtime?.platform ?? "Windows x64"}</strong></div>

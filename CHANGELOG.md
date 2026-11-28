@@ -2,6 +2,28 @@
 
 All notable changes to VELO Browser follow [Semantic Versioning](https://semver.org/).
 
+## [1.2.0] - 2026-11-28
+
+### Added
+- Cream and true-black OLED themes, persisted through the existing settings store and applied to native/WebView2 backgrounds.
+- Password-protected offline profile bundles (Argon2id + AES-256-GCM) with settings, bookmarks, history, quick access, encrypted credential records, site preferences, and profile name.
+- `site_preferences` and `profile_metadata` tables for per-origin privacy/cookie policy and local profile metadata.
+- Settings UI to export the encrypted profile bundle and merge-import a bundle.
+
+### Changed
+- Tab context menus anchor to the tab rectangle instead of the raw pointer, avoiding the top-edge flip seen in the previous release.
+- Popovers account for `visualViewport`, reposition on scroll/resize, stay within screen bounds, and scroll internally when the window is short.
+- Popovers no longer close on incidental window blur; they close when the document becomes hidden, on Escape, outside click, or selection.
+- Regular browser windows retain the same WebView2 data directory for persistent cookies and local storage. Private profiles remain isolated.
+
+### Fixed
+- Validate encrypted profile bundle KDF parameters and payload size before decrypting, preventing hostile bundles from requesting unbounded resources.
+- Profile import uses a SQLite transaction and preserves encrypted credential ciphertext; it never exports plaintext website passwords.
+
+### Limitations
+- Automatic password field detection/injection is still opt-in work in progress; credentials remain accessible through the VELO vault UI until explicit per-origin fill is completed.
+- Pinterest reachability depends on the user's network and regional access. VELO does not silently bypass provider or regional restrictions; 1.2 retains regular WebView2 cookies and avoids making claims of network circumvention.
+
 ## [1.1.0] - 2026-11-28
 
 The "fluid" release: smoother motion throughout the interface, menus that
@@ -51,8 +73,7 @@ actually work, a local password vault, and site suggestions in the address bar.
 - Cursor-anchored context menus measure their unscaled layout box, remeasure after
   layout changes, and flip/pin to the viewport so the menu button is never lost
   above the top edge.
-- Bookmark HTML import/export string literals (broken since 0.1.0) compile and
-  producible valid Netscape format.
+- Bookmark HTML import/export string literals compile and produce valid Netscape format.
 - Removed the `USERNAME` placeholder in the About panel.
 
 ## [0.1.0-dev] - 2026-11-27

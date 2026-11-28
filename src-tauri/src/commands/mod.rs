@@ -3,9 +3,11 @@ use crate::browser::{self, AppState, RuntimeInfo};
 use crate::downloads::{self, DownloadItem};
 use crate::history::{self, HistoryEntry, QuickAccessItem};
 use crate::navigation::{self, ResolvedTarget, SearchEngine};
+use crate::profile_bundle::{self, ImportResult};
 use crate::settings::{self, BrowserSettings};
 use crate::suggestions::{self, Suggestion};
 use crate::tabs::{self, TabInfo};
+use crate::updates::{self, UpdateInfo};
 use crate::vault::{self, CredentialSummary, VaultStatus};
 use serde::Serialize;
 use tauri::{AppHandle, Manager, State};
@@ -626,6 +628,32 @@ pub fn cache_favicon(state: State<'_, AppState>, host: String, data: String) -> 
             Ok(())
         })
         .map_err(|e| e.to_string())
+}
+
+#[tauri::command]
+pub fn export_profile_bundle(state: State<'_, AppState>, export_password: String) -> Result<String, String> {
+    profile_bundle::export(&state.db, &export_password).map_err(|e| e.to_string())
+}
+
+#[tauri::command]
+pub fn import_profile_bundle(
+    state: State<'_, AppState>,
+    export_password: String,
+    bundle: String,
+    replace: Option<bool>,
+) -> Result<ImportResult, String> {
+    profile_bundle::import(&state.db, &export_password, &bundle, replace.unwrap_or(false))
+        .map_err(|e| e.to_string())
+}
+
+#[tauri::command]
+pub async fn check_for_updates() -> Result<UpdateInfo, String> {
+    updates::check().await.map_err(|e| e.to_string())
+}
+
+#[tauri::command]
+pub async fn install_update() -> Result<UpdateInfo, String> {
+    updates::download_and_launch().await.map_err(|e| e.to_string())
 }
 
 #[tauri::command]

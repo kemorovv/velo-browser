@@ -51,6 +51,8 @@ pub enum VaultError {
     MasterPasswordTooShort,
     #[error("Слишком много попыток. Подождите {0} с.")]
     Throttled(u64),
+    #[error("Запись пароля не принадлежит текущему сайту.")]
+    OriginMismatch,
     #[error("Ошибка шифрования данных.")]
     Crypto,
     #[error("Ошибка базы данных: {0}")]
@@ -430,6 +432,43 @@ pub fn save_credential(
 }
 
 /// Returns the decrypted password for one record and marks it as recently used.
+pub fn reveal_credential_for_origin(
+    db: &Database,
+    state: &VaultState,
+    id: &str,
+    expected_origin: &str,
+) -> Result<(String, String), VaultError> {
+    let key = state.key_bytes()?;
+    let expected_origin = normalize_origin(expected_origin);
+
+    let (origin, username, ct, nonce): (String, String, Vec<u8>, Vec<u8>) = db
+        .with_conn(|conn| {
+            conn.query_row(
+                "SELECT origin, username, password_ct, password_nonce FROM credentials WHERE id = ?1;",
+                [id],
+                |row| Ok((row.get(0)?, row.get(1)?, row.get(2)?, row.get(3)?)),
+            )
+        })
+        .map_err(VaultError::Db)?;
+
+    if origin != expected_origin {
+        return Err(VaultError::OriginMismatch);
+    }
+
+    let mut plain = decrypt(&key, &ct, &nonce)?;
+    let password = String::from_utf8(plain.clone()).map_err(|_| VaultError::Crypto)?;
+    plain.zeroize();
+
+    let _ = db.with_conn(|conn| {
+        conn.execute(
+            "UPDATE credentials SET last_used_at = datetime('now') WHERE id = ?1;",
+            [id],
+        )
+    });
+
+    Ok((username, password))
+}
+
 pub fn reveal_credential(db: &Database, state: &VaultState, id: &str) -> Result<String, VaultError> {
     let key = state.key_bytes()?;
 

@@ -54,55 +54,55 @@ export const Popover: React.FC<PopoverProps> = ({
     if (!panel) return;
 
     const measure = () => {
-      // Measure the untransformed layout box. getBoundingClientRect() includes
-      // the entrance animation's scale(), which would under-report the height
-      // and let the panel drift off-screen at the top edge.
-      const rect = panel.getBoundingClientRect();
-      const scale = rect.width > 0 ? rect.width / panel.offsetWidth : 1;
-      const width = panel.offsetWidth || rect.width / (scale || 1);
-      const height = panel.offsetHeight || rect.height / (scale || 1);
+      const viewport = window.visualViewport;
+      const viewportLeft = viewport?.offsetLeft ?? 0;
+      const viewportTop = viewport?.offsetTop ?? 0;
+      const viewportWidth = viewport?.width ?? window.innerWidth;
+      const viewportHeight = viewport?.height ?? window.innerHeight;
+      const panelWidth = panel.offsetWidth;
+      const panelHeight = panel.offsetHeight;
+      const rightEdge = viewportLeft + viewportWidth - EDGE;
+      const bottomEdge = viewportTop + viewportHeight - EDGE;
 
-      let left: number;
-      let top: number;
+      let left = placement === "bottom-end"
+        ? anchor.x + anchor.width - panelWidth
+        : anchor.x;
+      let top = placement === "cursor"
+        ? anchor.y + GAP
+        : anchor.y + anchor.height + GAP;
 
-      if (placement === "cursor") {
-        // A context menu opens downward-right of the pointer, then flips to
-        // upward-left if it would not fit. This keeps the item under the cursor
-        // covered by the menu, which is what users expect from a right click.
-        left = anchor.x;
-        top = anchor.y;
-      } else {
-        left = placement === "bottom-end" ? anchor.x + anchor.width - width : anchor.x;
-        top = anchor.y + anchor.height + GAP;
+      // Prefer below the anchor, then above it. If neither side has enough
+      // room, clamp the whole panel inside the visible viewport and let its
+      // own max-height/scroll handle a very small window.
+      if (top + panelHeight > bottomEdge) {
+        const above = (placement === "cursor" ? anchor.y : anchor.y) - panelHeight - GAP;
+        top = above >= viewportTop + EDGE ? above : bottomEdge - panelHeight;
       }
+      top = Math.max(viewportTop + EDGE, Math.min(top, bottomEdge - panelHeight));
 
-      // Vertical: prefer below the anchor; if it overflows, try above; if the
-      // menu is taller than the space on either side, pin it inside the viewport.
-      if (top + height > window.innerHeight - EDGE) {
-        const above = anchor.y - height - GAP;
-        top = above >= EDGE ? above : Math.max(EDGE, window.innerHeight - height - EDGE);
+      if (placement === "cursor" && left + panelWidth > rightEdge) {
+        left = anchor.x - panelWidth - GAP;
       }
-      if (top < EDGE) top = EDGE;
-
-      // Horizontal: flip to the left of the pointer if the menu would overflow.
-      if (placement === "cursor" && left + width > window.innerWidth - EDGE) {
-        left = anchor.x - width;
-      }
-      left = Math.min(Math.max(EDGE, left), Math.max(EDGE, window.innerWidth - width - EDGE));
+      left = Math.max(viewportLeft + EDGE, Math.min(left, rightEdge - panelWidth));
 
       setPos({ top, left });
     };
 
-    // First pass before paint, then again after fonts/layout settle so a late
-    // reflow cannot leave the panel mispositioned.
     measure();
     const raf = window.requestAnimationFrame(measure);
     const ro = new ResizeObserver(measure);
     ro.observe(panel);
+    const vv = window.visualViewport;
+    vv?.addEventListener("resize", measure);
+    vv?.addEventListener("scroll", measure);
+    window.addEventListener("scroll", measure, true);
 
     return () => {
       window.cancelAnimationFrame(raf);
       ro.disconnect();
+      vv?.removeEventListener("resize", measure);
+      vv?.removeEventListener("scroll", measure);
+      window.removeEventListener("scroll", measure, true);
     };
   }, [anchor.x, anchor.y, anchor.width, anchor.height, placement]);
 
@@ -121,28 +121,20 @@ export const Popover: React.FC<PopoverProps> = ({
       requestClose();
     };
 
-    const onBlur = () => requestClose();
+    const onVisibilityChange = () => {
+      if (document.visibilityState === "hidden") requestClose();
+    };
 
     window.addEventListener("keydown", onKeyDown, true);
     window.addEventListener("pointerdown", onPointerDown, true);
-    window.addEventListener("blur", onBlur);
-    window.addEventListener("resize", requestClose);
+    document.addEventListener("visibilitychange", onVisibilityChange);
 
     return () => {
       window.removeEventListener("keydown", onKeyDown, true);
       window.removeEventListener("pointerdown", onPointerDown, true);
-      window.removeEventListener("blur", onBlur);
-      window.removeEventListener("resize", requestClose);
+      document.removeEventListener("visibilitychange", onVisibilityChange);
     };
   }, [requestClose]);
-
-  // Roving focus across menu items so the whole menu is keyboard-operable.
-  useEffect(() => {
-    const panel = panelRef.current;
-    if (!panel) return;
-    const first = panel.querySelector<HTMLElement>('[role="menuitem"]:not([disabled])');
-    first?.focus();
-  }, []);
 
   const handleKeyDown = (e: React.KeyboardEvent<HTMLDivElement>) => {
     const panel = panelRef.current;
@@ -187,6 +179,10 @@ export const Popover: React.FC<PopoverProps> = ({
         top: pos?.top ?? -9999,
         left: pos?.left ?? -9999,
         minWidth,
+        // A context menu with many commands must scroll within the window.
+        maxHeight: "calc(100dvh - 16px)",
+        overflowY: "auto",
+        overscrollBehavior: "contain",
         // Hide until measured so the panel never flashes in the wrong place.
         visibility: pos ? "visible" : "hidden",
       }}

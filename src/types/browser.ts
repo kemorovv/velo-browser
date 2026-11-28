@@ -1,4 +1,4 @@
-export type ThemeMode = "light" | "dark" | "system";
+export type ThemeMode = "light" | "dark" | "cream" | "black" | "system";
 export type DensityMode = "comfortable" | "compact";
 export type SearchEngineId = "google" | "bing" | "duckduckgo" | "startpage";
 

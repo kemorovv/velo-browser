@@ -79,7 +79,12 @@ pub fn load_settings(db: &Database) -> Result<BrowserSettings, DbError> {
         startup_behavior: get_str("startup_behavior", defaults.startup_behavior),
         homepage: get_str("homepage", defaults.homepage),
         search_engine: get_str("search_engine", defaults.search_engine),
-        theme: get_str("theme", defaults.theme),
+        theme: match get_str("theme", defaults.theme.clone()).as_str() {
+            "light" | "dark" | "cream" | "black" | "system" => {
+                get_str("theme", defaults.theme.clone())
+            }
+            _ => defaults.theme,
+        },
         density: get_str("density", defaults.density),
         tab_layout: get_str("tab_layout", defaults.tab_layout),
         show_bookmark_bar: get_bool("show_bookmark_bar", defaults.show_bookmark_bar),

@@ -167,7 +167,15 @@ pub fn ensure_tab_webview(
         // Match the native window and chrome surface while WebView2 creates its
         // first document. This prevents the default white WebView2 background
         // from appearing for a frame during a tab switch or first navigation.
-        .background_color(tauri::webview::Color(17, 24, 39, 255))
+        .background_color({
+            let theme = state.settings.lock().unwrap_or_else(|e| e.into_inner()).theme.clone();
+            match theme.as_str() {
+                "black" => tauri::webview::Color(0, 0, 0, 255),
+                "cream" => tauri::webview::Color(243, 235, 221, 255),
+                "light" => tauri::webview::Color(244, 247, 255, 255),
+                _ => tauri::webview::Color(17, 24, 39, 255),
+            }
+        })
         .data_directory(profile_dir)
         .incognito(tab.is_private)
         .zoom_hotkeys_enabled(true)

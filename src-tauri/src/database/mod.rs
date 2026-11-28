@@ -7,12 +7,17 @@ use thiserror::Error;
 
 const MIGRATION_001: &str = include_str!("../../migrations/001_init.sql");
 const MIGRATION_002: &str = include_str!("../../migrations/002_v1_1.sql");
+const MIGRATION_003: &str = include_str!("../../migrations/003_v1_2.sql");
 
 /// Ordered schema migrations. Each entry is `(version, sql)`; versions must be
 /// unique and monotonically increasing. Adding a new migration is append-only —
 /// never edit an already-released entry, or upgraded profiles will diverge from
 /// fresh ones.
-const MIGRATIONS: &[(i64, &str)] = &[(1, MIGRATION_001), (2, MIGRATION_002)];
+const MIGRATIONS: &[(i64, &str)] = &[
+    (1, MIGRATION_001),
+    (2, MIGRATION_002),
+    (3, MIGRATION_003),
+];
 
 #[derive(Debug, Error)]
 pub enum DbError {

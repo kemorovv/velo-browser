@@ -84,6 +84,10 @@ export const api = {
     invoke<BrowserSettings>("update_settings", { newSettings }),
   resetSettings: () => invoke<BrowserSettings>("reset_settings"),
   getRuntimeInfo: () => invoke<RuntimeInfo>("get_runtime_info"),
+  checkForUpdates: () =>
+    invoke<{ currentVersion: string; latestVersion: string; updateAvailable: boolean; releaseUrl: string; installerSize: number; publishedAt: string | null }>("check_for_updates"),
+  installUpdate: () =>
+    invoke<{ currentVersion: string; latestVersion: string; updateAvailable: boolean; releaseUrl: string; installerSize: number; publishedAt: string | null }>("install_update"),
 
   // Omnibox suggestions
   getSuggestions: (query: string, limit = 8) =>
@@ -101,6 +105,12 @@ export const api = {
   revealCredential: (id: string) => invoke<string>("reveal_credential", { id }),
   deleteCredential: (id: string) => invoke<void>("delete_credential", { id }),
   exportVault: () => invoke<string>("export_vault"),
+  exportProfileBundle: (exportPassword: string) =>
+    invoke<string>("export_profile_bundle", { exportPassword }),
+  importProfileBundle: (exportPassword: string, bundle: string, replace = false) =>
+    invoke<{ importedBookmarks: number; importedHistory: number; importedQuickAccess: number; importedCredentials: number; importedSitePreferences: number }>(
+      "import_profile_bundle", { exportPassword, bundle, replace }
+    ),
 
   // Favicon cache
   getFavicons: (hosts: string[]) => invoke<[string, string][]>("get_favicons", { hosts }),
