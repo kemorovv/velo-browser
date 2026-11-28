@@ -54,30 +54,56 @@ export const Popover: React.FC<PopoverProps> = ({
     if (!panel) return;
 
     const measure = () => {
+      // Measure the untransformed layout box. getBoundingClientRect() includes
+      // the entrance animation's scale(), which would under-report the height
+      // and let the panel drift off-screen at the top edge.
       const rect = panel.getBoundingClientRect();
+      const scale = rect.width > 0 ? rect.width / panel.offsetWidth : 1;
+      const width = panel.offsetWidth || rect.width / (scale || 1);
+      const height = panel.offsetHeight || rect.height / (scale || 1);
+
       let left: number;
       let top: number;
 
       if (placement === "cursor") {
+        // A context menu opens downward-right of the pointer, then flips to
+        // upward-left if it would not fit. This keeps the item under the cursor
+        // covered by the menu, which is what users expect from a right click.
         left = anchor.x;
         top = anchor.y;
       } else {
-        left = placement === "bottom-end" ? anchor.x + anchor.width - rect.width : anchor.x;
+        left = placement === "bottom-end" ? anchor.x + anchor.width - width : anchor.x;
         top = anchor.y + anchor.height + GAP;
       }
 
-      // Flip vertically if we would overflow the bottom of the window.
-      if (top + rect.height > window.innerHeight - EDGE) {
-        const above = anchor.y - rect.height - GAP;
-        top = above > EDGE ? above : Math.max(EDGE, window.innerHeight - rect.height - EDGE);
+      // Vertical: prefer below the anchor; if it overflows, try above; if the
+      // menu is taller than the space on either side, pin it inside the viewport.
+      if (top + height > window.innerHeight - EDGE) {
+        const above = anchor.y - height - GAP;
+        top = above >= EDGE ? above : Math.max(EDGE, window.innerHeight - height - EDGE);
       }
-      left = Math.min(Math.max(EDGE, left), window.innerWidth - rect.width - EDGE);
-      top = Math.min(Math.max(EDGE, top), window.innerHeight - rect.height - EDGE);
+      if (top < EDGE) top = EDGE;
+
+      // Horizontal: flip to the left of the pointer if the menu would overflow.
+      if (placement === "cursor" && left + width > window.innerWidth - EDGE) {
+        left = anchor.x - width;
+      }
+      left = Math.min(Math.max(EDGE, left), Math.max(EDGE, window.innerWidth - width - EDGE));
 
       setPos({ top, left });
     };
 
+    // First pass before paint, then again after fonts/layout settle so a late
+    // reflow cannot leave the panel mispositioned.
     measure();
+    const raf = window.requestAnimationFrame(measure);
+    const ro = new ResizeObserver(measure);
+    ro.observe(panel);
+
+    return () => {
+      window.cancelAnimationFrame(raf);
+      ro.disconnect();
+    };
   }, [anchor.x, anchor.y, anchor.width, anchor.height, placement]);
 
   useEffect(() => {

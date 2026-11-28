@@ -753,6 +753,39 @@ button {
    Page transitions
    ========================================================================== */
 
+/* Covers the website area for a beat while a freshly shown WebView2 paints its
+ * first frame. This is what removes the white square: instead of the bare native
+ * window showing through, the user sees VELO's own surface dissolve away.
+ * Kept short so opening a tab still feels immediate. */
+@keyframes velo-tab-veil-out {
+  from {
+    opacity: 1;
+  }
+  to {
+    opacity: 0;
+  }
+}
+
+.velo-tab-veil {
+  position: fixed;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 500;
+  pointer-events: none;
+  /* Matches the native window background so there is never a colour jump. */
+  background: var(--velo-bg);
+  animation: velo-tab-veil-out 180ms var(--velo-ease-out) forwards;
+  will-change: opacity;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  /* No veil when motion is reduced: it would just be a flash. */
+  .velo-tab-veil {
+    display: none;
+  }
+}
+
 @keyframes velo-page-in {
   from {
     opacity: 0;

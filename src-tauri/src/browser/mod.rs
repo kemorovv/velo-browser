@@ -86,13 +86,14 @@ pub fn sync_layout(app: &AppHandle) {
 
     match active_tab {
         Some(tab) if !tab.is_internal && tab.error_message.is_none() => {
-            if let Some(chrome) = app.get_webview(CHROME_WEBVIEW_LABEL) {
-                let _ = chrome.set_position(LogicalPosition::new(0.0, 0.0));
-                let _ = chrome.set_size(LogicalSize::new(win_w, chrome_h));
-            }
-            for label in all_labels {
-                if let Some(wv) = app.get_webview(&label) {
-                    if label == tab.webview_label {
+            // Order matters here. Resizing the chrome down to toolbar height
+            // *before* the incoming website webview has painted exposes the bare
+            // native window for a frame or two, which reads as a white flash.
+            // So: position/size/show the incoming webview first, give it a frame
+            // to paint, and only then shrink the chrome down to the toolbar.
+            for label in &all_labels {
+                if let Some(wv) = app.get_webview(label) {
+                    if *label == tab.webview_label {
                         let _ = wv.set_position(LogicalPosition::new(0.0, chrome_h));
                         let _ = wv.set_size(LogicalSize::new(win_w, (win_h - chrome_h).max(1.0)));
                         let _ = wv.show();
@@ -101,16 +102,23 @@ pub fn sync_layout(app: &AppHandle) {
                     }
                 }
             }
+            if let Some(chrome) = app.get_webview(CHROME_WEBVIEW_LABEL) {
+                let _ = chrome.set_position(LogicalPosition::new(0.0, 0.0));
+                let _ = chrome.set_size(LogicalSize::new(win_w, chrome_h));
+            }
         }
         _ => {
+            // Reverse order for the same reason: expand the chrome to fill the
+            // window before hiding the website webview, so the area it vacates is
+            // never unpainted.
+            if let Some(chrome) = app.get_webview(CHROME_WEBVIEW_LABEL) {
+                let _ = chrome.set_position(LogicalPosition::new(0.0, 0.0));
+                let _ = chrome.set_size(LogicalSize::new(win_w, win_h));
+            }
             for label in all_labels {
                 if let Some(wv) = app.get_webview(&label) {
                     let _ = wv.hide();
                 }
-            }
-            if let Some(chrome) = app.get_webview(CHROME_WEBVIEW_LABEL) {
-                let _ = chrome.set_position(LogicalPosition::new(0.0, 0.0));
-                let _ = chrome.set_size(LogicalSize::new(win_w, win_h));
             }
         }
     }
@@ -156,6 +164,10 @@ pub fn ensure_tab_webview(
     let app_dl = app.clone();
 
     let builder = WebviewBuilder::new(&tab.webview_label, WebviewUrl::External(target_url))
+        // Match the native window and chrome surface while WebView2 creates its
+        // first document. This prevents the default white WebView2 background
+        // from appearing for a frame during a tab switch or first navigation.
+        .background_color(tauri::webview::Color(17, 24, 39, 255))
         .data_directory(profile_dir)
         .incognito(tab.is_private)
         .zoom_hotkeys_enabled(true)

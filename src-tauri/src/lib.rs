@@ -52,6 +52,7 @@ pub fn run() {
                 .decorations(false)
                 .resizable(true)
                 .center()
+                .background_color(tauri::webview::Color(17, 24, 39, 255))
                 .build()?;
 
             let _chrome = window.add_child(
