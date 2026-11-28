@@ -394,7 +394,7 @@ button {
 }
 
 /* ==========================================================================
-   Motion primitives — popovers, toasts, transitions
+   Motion primitives вЂ” popovers, toasts, transitions
    ========================================================================== */
 
 @keyframes velo-popover-in {
@@ -978,3 +978,64 @@ button {
   border-radius: var(--velo-radius-sm);
 }
 
+/* ==========================================================================
+   Press feedback
+   --------------------------------------------------------------------------
+   A press should register instantly, so these run faster than any other
+   animation in the app (60-90 ms) and only touch transform. The goal is a
+   crisper feel, not a slower one.
+   ========================================================================== */
+
+.velo-icon-btn,
+.velo-win-btn,
+.velo-tab-close,
+.velo-menu-item,
+.velo-suggestion,
+.velo-bm-chip,
+.velo-btn-primary,
+.velo-btn-secondary {
+  transition:
+    background var(--velo-dur-2) var(--velo-ease-out),
+    color var(--velo-dur-2) var(--velo-ease-out),
+    border-color var(--velo-dur-2) var(--velo-ease-out),
+    box-shadow var(--velo-dur-2) var(--velo-ease-out),
+    transform 60ms var(--velo-ease-out);
+}
+
+.velo-icon-btn:active:not(:disabled),
+.velo-win-btn:active,
+.velo-tab-close:active {
+  transform: scale(0.88);
+}
+
+.velo-btn-primary:active:not(:disabled),
+.velo-btn-secondary:active:not(:disabled) {
+  transform: scale(0.97);
+}
+
+/* Full-width rows read better with a nudge than a scale. */
+.velo-menu-item:active:not(:disabled),
+.velo-suggestion:active,
+.velo-bm-chip:active {
+  transform: scale(0.99);
+}
+
+.velo-menu-item:disabled,
+.velo-icon-btn:disabled,
+.velo-btn-primary:disabled,
+.velo-btn-secondary:disabled {
+  cursor: default;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .velo-icon-btn:active,
+  .velo-win-btn:active,
+  .velo-tab-close:active,
+  .velo-btn-primary:active,
+  .velo-btn-secondary:active,
+  .velo-menu-item:active,
+  .velo-suggestion:active,
+  .velo-bm-chip:active {
+    transform: none;
+  }
+}

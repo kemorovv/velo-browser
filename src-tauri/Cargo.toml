@@ -1,6 +1,6 @@
 [package]
 name = "velo-browser"
-version = "1.2.1"
+version = "1.2.2"
 description = "VELO Browser — Fast. Fluid. Focused. Lightweight Windows web browser."
 authors = ["VELO Browser Team"]
 edition = "2021"

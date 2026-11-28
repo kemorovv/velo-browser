@@ -46,6 +46,7 @@ interface AddressBarProps {
   onZoom: (delta: number) => void;
   onZoomReset: () => void;
   onToggleBookmarkBar: () => void;
+  onMenuOpenChange: (open: boolean) => void;
 }
 
 export const AddressBar: React.FC<AddressBarProps> = ({
@@ -67,6 +68,7 @@ export const AddressBar: React.FC<AddressBarProps> = ({
   onZoom,
   onZoomReset,
   onToggleBookmarkBar,
+  onMenuOpenChange,
 }) => {
   const [value, setValue] = useState("");
   const [menuAnchor, setMenuAnchor] = useState<DOMRect | null>(null);
@@ -113,7 +115,15 @@ export const AddressBar: React.FC<AddressBarProps> = ({
 
   const openMenu = () => {
     const rect = menuButtonRef.current?.getBoundingClientRect();
-    if (rect) setMenuAnchor(rect);
+    if (rect) {
+      setMenuAnchor(rect);
+      onMenuOpenChange(true);
+    }
+  };
+
+  const closeMenu = () => {
+    setMenuAnchor(null);
+    onMenuOpenChange(false);
   };
 
   const zoomPercent = Math.round((activeTab?.zoomFactor ?? 1) * 100);
@@ -295,7 +305,7 @@ export const AddressBar: React.FC<AddressBarProps> = ({
       <button
         ref={menuButtonRef}
         className={`velo-icon-btn ${menuAnchor ? "active" : ""}`}
-        onClick={() => (menuAnchor ? setMenuAnchor(null) : openMenu())}
+        onClick={() => (menuAnchor ? closeMenu() : openMenu())}
         title="Меню VELO"
         aria-label="Меню браузера"
         aria-haspopup="menu"
@@ -315,7 +325,7 @@ export const AddressBar: React.FC<AddressBarProps> = ({
           placement="bottom-end"
           minWidth={258}
           label="Меню браузера"
-          onClose={() => setMenuAnchor(null)}
+          onClose={closeMenu}
         >
           {menu}
         </Popover>

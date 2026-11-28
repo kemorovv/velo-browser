@@ -134,4 +134,24 @@ export const api = {
     await win.setFullscreen(!isFs);
   },
   startDragging: () => getCurrentWindow().startDragging(),
+
+  // Native window metrics. `window.innerHeight` inside chrome-ui is only the
+  // height of the chrome webview itself, not the OS window, so layout decisions
+  // that need real window space must ask the window directly.
+  getWindowLogicalHeight: async (): Promise<number> => {
+    const win = getCurrentWindow();
+    const [size, scale] = await Promise.all([win.innerSize(), win.scaleFactor()]);
+    return size.height / (scale || 1);
+  },
+  onWindowResized: async (cb: (logicalHeight: number) => void): Promise<UnlistenFn> => {
+    const win = getCurrentWindow();
+    return win.onResized(async () => {
+      try {
+        const [size, scale] = await Promise.all([win.innerSize(), win.scaleFactor()]);
+        cb(size.height / (scale || 1));
+      } catch {
+        /* ignore transient resize errors */
+      }
+    });
+  },
 };

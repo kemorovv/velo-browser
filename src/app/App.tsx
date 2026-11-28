@@ -43,6 +43,8 @@ const AppInner: React.FC = () => {
   const [findOpen, setFindOpen] = useState(false);
   const [navError, setNavError] = useState<string | null>(null);
   const [hasPendingDownloads, setHasPendingDownloads] = useState(false);
+  const [menuOpen, setMenuOpen] = useState(false);
+  const [winHeight, setWinHeight] = useState(0);
 
   const addressInputRef = useRef<HTMLInputElement>(null);
   const chromeRef = useRef<HTMLDivElement>(null);
@@ -99,6 +101,29 @@ const AppInner: React.FC = () => {
     };
   }, []);
 
+  // Track the real OS window height. The chrome webview only occupies the
+  // toolbar strip, so its own innerHeight cannot be used to decide how much
+  // room a dropdown may take from the website.
+  useEffect(() => {
+    let unlisten: (() => void) | undefined;
+    let cancelled = false;
+    (async () => {
+      try {
+        const h = await api.getWindowLogicalHeight();
+        if (!cancelled) setWinHeight(h);
+        unlisten = await api.onWindowResized((next) => {
+          if (!cancelled) setWinHeight(next);
+        });
+      } catch {
+        // Outside Tauri (preview) the fallback keeps layout sane.
+      }
+    })();
+    return () => {
+      cancelled = true;
+      unlisten?.();
+    };
+  }, []);
+
   // Synchronize the exact chrome header height with the native WebView2 child
   // bounds. Skipping sub-pixel changes avoids a resize feedback loop where each
   // layout pass nudges the height and triggers another pass.
@@ -106,7 +131,14 @@ const AppInner: React.FC = () => {
     if (!chromeRef.current) return;
     const syncHeight = () => {
       if (!chromeRef.current) return;
-      const h = chromeRef.current.getBoundingClientRect().height;
+      const base = chromeRef.current.getBoundingClientRect().height;
+      // The dropdown is portaled inside the chrome webview, but the website is a
+      // separate native child WebView2 that paints over it. Reserve room for the
+      // menu in the native layout, capped so the page never collapses entirely.
+      const reserve = menuOpen
+        ? Math.min(420, Math.max(0, (winHeight || 900) - base - 120))
+        : 0;
+      const h = base + reserve;
       if (h > 0 && Math.abs(h - lastChromeHeight.current) >= 1) {
         lastChromeHeight.current = h;
         api.setChromeHeight(Math.ceil(h)).catch(() => {});
@@ -115,8 +147,12 @@ const AppInner: React.FC = () => {
     syncHeight();
     const ro = new ResizeObserver(syncHeight);
     ro.observe(chromeRef.current);
-    return () => ro.disconnect();
-  }, [settings.showBookmarkBar, settings.density, findOpen, bookmarks.length]);
+    window.addEventListener("resize", syncHeight);
+    return () => {
+      ro.disconnect();
+      window.removeEventListener("resize", syncHeight);
+    };
+  }, [settings.showBookmarkBar, settings.density, findOpen, bookmarks.length, menuOpen, winHeight]);
 
   const handleNavigate = useCallback(
     async (input: string, openInNewTab = false) => {
@@ -306,6 +342,7 @@ const AppInner: React.FC = () => {
           onZoom={handleZoom}
           onZoomReset={() => activeTab && api.setZoom(activeTab.id, 1.0)}
           onToggleBookmarkBar={handleToggleBookmarkBar}
+          onMenuOpenChange={setMenuOpen}
         />
 
         {settings.showBookmarkBar && (

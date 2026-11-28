@@ -2,6 +2,31 @@
 
 All notable changes to VELO Browser follow [Semantic Versioning](https://semver.org/).
 
+## [1.2.2] - 2026-11-28
+
+### Fixed
+- The browser menu was clipped by the website on external pages: the menu lives in
+  `chrome-ui`, while the site is a separate native child WebView2 that painted over
+  anything below the toolbar. Opening the menu now reserves its height in the native
+  layout, so the menu stays visible and clickable on any site. The reservation is
+  capped by the window height and released on close.
+- `set_chrome_height` no longer clamps at 260 px, which previously cut the menu short.
+
+### Changed
+- Added fast press feedback (60–90 ms transform) for toolbar buttons, menu items,
+  suggestions, bookmark chips and window controls. Durations stay short so the UI
+  reads crisper rather than slower, and the effect is disabled under
+  `prefers-reduced-motion`.
+
+## [1.2.1] - 2026-11-28
+
+### Fixed
+- Tab and bookmark context menus anchor below their element (`bottom-start`) instead
+  of treating the element rectangle as a cursor point, which had pushed the menu over
+  the tab or past the top edge.
+- Aligned `@tauri-apps/api` and `@tauri-apps/cli` with the Rust Tauri minor version so
+  the NSIS build no longer fails the version-mismatch check.
+
 ## [1.2.0] - 2026-11-28
 
 ### Added

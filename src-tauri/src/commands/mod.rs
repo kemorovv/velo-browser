@@ -294,8 +294,13 @@ pub fn tab_find_in_page(app: AppHandle, tab_id: String, query: String) -> Result
 #[tauri::command]
 pub fn set_chrome_height(app: AppHandle, height: f64) {
     let state = app.state::<AppState>();
+    // The upper bound must leave room for a full dropdown menu, not just the
+    // toolbar. It is still capped against the window so a stray value cannot
+    // collapse the website area to nothing.
+    let (_, win_h) = browser::get_logical_window_size(&app);
+    let upper = (win_h - 96.0).max(260.0);
     if let Ok(mut h) = state.chrome_height.lock() {
-        *h = height.clamp(48.0, 260.0);
+        *h = height.clamp(48.0, upper);
     }
     browser::sync_layout(&app);
 }
