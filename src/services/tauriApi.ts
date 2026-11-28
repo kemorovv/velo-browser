@@ -88,6 +88,8 @@ export const api = {
     invoke<{ currentVersion: string; latestVersion: string; updateAvailable: boolean; releaseUrl: string; installerSize: number; publishedAt: string | null }>("check_for_updates"),
   installUpdate: () =>
     invoke<{ currentVersion: string; latestVersion: string; updateAvailable: boolean; releaseUrl: string; installerSize: number; publishedAt: string | null }>("install_update"),
+  getSiteDiagnostics: (host: string) =>
+    invoke<{ host: string; profile: string; localFilterBlocked: boolean; webview2Version: string; regularStorage: boolean; recommendation: string }>("get_site_diagnostics", { host }),
 
   // Omnibox suggestions
   getSuggestions: (query: string, limit = 8) =>

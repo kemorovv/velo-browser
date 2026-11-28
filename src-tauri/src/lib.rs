@@ -142,6 +142,7 @@ pub fn run() {
             commands::import_profile_bundle,
             commands::check_for_updates,
             commands::install_update,
+            commands::get_site_diagnostics,
             commands::get_runtime_info,
         ])
         .build(tauri::generate_context!())

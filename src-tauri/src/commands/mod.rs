@@ -656,6 +656,47 @@ pub async fn install_update() -> Result<UpdateInfo, String> {
     updates::download_and_launch().await.map_err(|e| e.to_string())
 }
 
+#[derive(Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct SiteDiagnostics {
+    pub host: String,
+    pub profile: String,
+    pub local_filter_blocked: bool,
+    pub webview2_version: String,
+    pub regular_storage: bool,
+    pub recommendation: String,
+}
+
+#[tauri::command]
+pub fn get_site_diagnostics(state: State<'_, AppState>, host: String) -> SiteDiagnostics {
+    let host = host.trim().to_lowercase();
+    let filter_blocked = state
+        .privacy
+        .lock()
+        .map(|p| p.is_host_blocked(&host))
+        .unwrap_or(false);
+    let profile = state
+        .privacy
+        .lock()
+        .map(|p| p.regular_profile_dir.to_string_lossy().to_string())
+        .unwrap_or_else(|_| "неизвестно".to_string());
+    let recommendation = if filter_blocked {
+        "Домен блокируется локальным фильтром VELO. Отключите правило для проверки.".to_string()
+    } else if host.contains("pinterest") || host.contains("pinimg") {
+        "Используется постоянный профиль WebView2. Если сайт недоступен, причина может быть в текущей сети или региональном ограничении; VELO не включает скрытый обход блокировок.".to_string()
+    } else {
+        "Постоянные cookies и localStorage включены для обычных вкладок.".to_string()
+    };
+    SiteDiagnostics {
+        host,
+        profile: profile.clone(),
+        local_filter_blocked: filter_blocked,
+        webview2_version: browser::detect_webview2_version(),
+        regular_storage: true,
+        recommendation,
+    }
+}
+
 #[tauri::command]
 pub fn get_runtime_info(state: State<'_, AppState>) -> RuntimeInfo {
     let filter_rules_count = state

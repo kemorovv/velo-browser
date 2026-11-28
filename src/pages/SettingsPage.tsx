@@ -26,6 +26,7 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({ settings, onUpdate, 
   const [notice, setNotice] = useState<string | null>(null);
   const [update, setUpdate] = useState<{ currentVersion: string; latestVersion: string; updateAvailable: boolean; releaseUrl: string; installerSize: number; publishedAt: string | null } | null>(null);
   const [updateBusy, setUpdateBusy] = useState(false);
+  const [diagnostics, setDiagnostics] = useState<{ host: string; localFilterBlocked: boolean; webview2Version: string; regularStorage: boolean; recommendation: string } | null>(null);
 
   useEffect(() => {
     api.getRuntimeInfo().then(setRuntime).catch(() => {});
@@ -268,6 +269,42 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({ settings, onUpdate, 
                       />
                     </label>
                   </div>
+                </div>
+
+                <div
+                  style={{
+                    padding: 12,
+                    borderRadius: 10,
+                    background: "var(--velo-surface-secondary)",
+                    fontSize: 12.5,
+                  }}
+                >
+                  <div style={{ fontWeight: 600, marginBottom: 6 }}>Проверка Pinterest</div>
+                  <div style={{ color: "var(--velo-text-secondary)", marginBottom: 8 }}>
+                    Показывает профиль WebView2, локальный фильтр и версию движка. Сетевые ограничения
+                    проверяются только текущей сетью и не обходятся автоматически.
+                  </div>
+                  <button
+                    className="velo-btn-secondary"
+                    onClick={async () => {
+                      try {
+                        setDiagnostics(await api.getSiteDiagnostics("www.pinterest.com"));
+                        setNotice("Диагностика Pinterest готова.");
+                      } catch (e) {
+                        setNotice(`Ошибка диагностики: ${String(e)}`);
+                      }
+                    }}
+                  >
+                    Проверить Pinterest
+                  </button>
+                  {diagnostics && (
+                    <div style={{ marginTop: 10, color: "var(--velo-text-secondary)" }}>
+                      <div>WebView2: <strong>{diagnostics.webview2Version}</strong></div>
+                      <div>Постоянное хранилище: <strong>{diagnostics.regularStorage ? "включено" : "выключено"}</strong></div>
+                      <div>Локальный фильтр: <strong>{diagnostics.localFilterBlocked ? "блокирует" : "не блокирует"}</strong></div>
+                      <div style={{ marginTop: 5 }}>{diagnostics.recommendation}</div>
+                    </div>
+                  )}
                 </div>
 
                 <div>
