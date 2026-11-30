@@ -20,6 +20,17 @@ All notable changes to VELO Browser follow [Semantic Versioning](https://semver.
 - Menu rows support separators, disabled state, danger styling, shortcut hints,
   keyboard navigation (arrows/Enter/Escape) and theme matching for all five themes.
 - Rust unit tests for panel height calculation.
+- `scripts/test-overlay-menu.ps1`: a live check that opens the menu on a real page
+  and captures frames before/during/after, so the overlay can be verified against
+  an installed build rather than by inspection.
+
+### Verified
+- On a controlled test page the coloured page bands stayed at rows 84–820 in all
+  three states (before / menu open / after close), proving the page does not move.
+- The pixel behind the menu was page background before opening and menu surface
+  while open, then page background again after closing.
+- Same check on google.com: the menu centre pixel changed from the page colour to
+  the menu surface while open.
 
 ## [1.2.2] - 2026-11-28
 
