@@ -9,23 +9,15 @@ import {
   Download,
   MoreVertical,
   Shield,
-  History,
-  Bookmark as BookmarkIcon,
-  Settings,
-  KeyRound,
-  ZoomIn,
-  ZoomOut,
-  PanelTopClose,
-  Columns2,
-  Undo2,
 } from "lucide-react";
 import type { Suggestion, TabInfo } from "../types/browser";
-import { Popover, MenuItem, MenuSeparator } from "./ui/Popover";
 import {
   AddressSuggestions,
   useSuggestions,
   useSuggestionKeynav,
 } from "./AddressSuggestions";
+import { useOverlayMenu } from "../hooks/useOverlayMenu";
+import type { MenuEntry } from "../menu/MenuSurface";
 
 interface AddressBarProps {
   activeTab: TabInfo | null;
@@ -46,7 +38,6 @@ interface AddressBarProps {
   onZoom: (delta: number) => void;
   onZoomReset: () => void;
   onToggleBookmarkBar: () => void;
-  onMenuOpenChange: (open: boolean) => void;
 }
 
 export const AddressBar: React.FC<AddressBarProps> = ({
@@ -68,10 +59,8 @@ export const AddressBar: React.FC<AddressBarProps> = ({
   onZoom,
   onZoomReset,
   onToggleBookmarkBar,
-  onMenuOpenChange,
 }) => {
   const [value, setValue] = useState("");
-  const [menuAnchor, setMenuAnchor] = useState<DOMRect | null>(null);
   const [editing, setEditing] = useState(false);
   const menuButtonRef = useRef<HTMLButtonElement>(null);
 
@@ -113,64 +102,51 @@ export const AddressBar: React.FC<AddressBarProps> = ({
     inputRef.current?.blur();
   };
 
-  const openMenu = () => {
-    const rect = menuButtonRef.current?.getBoundingClientRect();
-    if (rect) {
-      setMenuAnchor(rect);
-      onMenuOpenChange(true);
-    }
-  };
-
-  const closeMenu = () => {
-    setMenuAnchor(null);
-    onMenuOpenChange(false);
-  };
-
   const zoomPercent = Math.round((activeTab?.zoomFactor ?? 1) * 100);
 
-  const menu = useMemo(
-    () => (
-      <>
-        <MenuItem
-          icon={<Columns2 size={14} />}
-          label="Новая приватная вкладка"
-          onSelect={onNewPrivateTab}
-        />
-        <MenuItem
-          icon={<Undo2 size={14} />}
-          label="Восстановить закрытую вкладку"
-          hint="Ctrl+Shift+T"
-          onSelect={onRestoreClosedTab}
-        />
-        <MenuItem
-          icon={<Columns2 size={14} />}
-          label="Закрыть другие вкладки"
-          disabled={tabCount < 2}
-          onSelect={onCloseOtherTabs}
-        />
-        <MenuSeparator />
-        <MenuItem icon={<BookmarkIcon size={14} />} label="Закладки" onSelect={() => onOpenInternal("velo://bookmarks")} />
-        <MenuItem icon={<History size={14} />} label="История" hint="Ctrl+H" onSelect={() => onOpenInternal("velo://history")} />
-        <MenuItem icon={<Download size={14} />} label="Загрузки" hint="Ctrl+J" onSelect={() => onOpenInternal("velo://downloads")} />
-        <MenuItem icon={<KeyRound size={14} />} label="Пароли" hint="Ctrl+Shift+P" onSelect={() => onOpenInternal("velo://passwords")} />
-        <MenuSeparator />
-        <MenuItem
-          icon={<ZoomOut size={14} />}
-          label={`Уменьшить (${zoomPercent}%)`}
-          hint="Ctrl+−"
-          onSelect={() => onZoom(-0.1)}
-        />
-        <MenuItem icon={<ZoomIn size={14} />} label="Увеличить" hint="Ctrl+=" onSelect={() => onZoom(0.1)} />
-        <MenuItem label="Сбросить масштаб" hint="Ctrl+0" onSelect={onZoomReset} />
-        <MenuSeparator />
-        <MenuItem
-          icon={<PanelTopClose size={14} />}
-          label={showBookmarkBar ? "Скрыть панель закладок" : "Показать панель закладок"}
-          onSelect={onToggleBookmarkBar}
-        />
-        <MenuItem icon={<Settings size={14} />} label="Настройки" onSelect={() => onOpenInternal("velo://settings")} />
-      </>
-    ),
+  const handleMenuSelect = useCallback(
+    (entryId: string) => {
+      switch (entryId) {
+        case "private":
+          onNewPrivateTab();
+          break;
+        case "restore":
+          onRestoreClosedTab();
+          break;
+        case "closeOthers":
+          onCloseOtherTabs();
+          break;
+        case "bookmarks":
+          onOpenInternal("velo://bookmarks");
+          break;
+        case "history":
+          onOpenInternal("velo://history");
+          break;
+        case "downloads":
+          onOpenInternal("velo://downloads");
+          break;
+        case "passwords":
+          onOpenInternal("velo://passwords");
+          break;
+        case "zoomOut":
+          onZoom(-0.1);
+          break;
+        case "zoomIn":
+          onZoom(0.1);
+          break;
+        case "zoomReset":
+          onZoomReset();
+          break;
+        case "bookmarkBar":
+          onToggleBookmarkBar();
+          break;
+        case "settings":
+          onOpenInternal("velo://settings");
+          break;
+        default:
+          break;
+      }
+    },
     [
       onNewPrivateTab,
       onRestoreClosedTab,
@@ -179,11 +155,42 @@ export const AddressBar: React.FC<AddressBarProps> = ({
       onZoom,
       onZoomReset,
       onToggleBookmarkBar,
-      showBookmarkBar,
-      tabCount,
-      zoomPercent,
     ]
   );
+
+  const { open: openMenu } = useOverlayMenu(handleMenuSelect);
+
+  const menuEntries = useMemo<MenuEntry[]>(
+    () => [
+      { id: "private", label: "Новая приватная вкладка", icon: "private" },
+      { id: "restore", label: "Восстановить закрытую вкладку", hint: "Ctrl+Shift+T", icon: "restore" },
+      { id: "closeOthers", label: "Закрыть другие вкладки", icon: "closeOthers", disabled: tabCount < 2 },
+      { id: "sep1", label: "", separator: true },
+      { id: "bookmarks", label: "Закладки", icon: "bookmarks" },
+      { id: "history", label: "История", hint: "Ctrl+H", icon: "history" },
+      { id: "downloads", label: "Загрузки", hint: "Ctrl+J", icon: "downloads" },
+      { id: "passwords", label: "Пароли", hint: "Ctrl+Shift+P", icon: "passwords" },
+      { id: "sep2", label: "", separator: true },
+      { id: "zoomOut", label: `Уменьшить (${zoomPercent}%)`, hint: "Ctrl+−", icon: "zoomOut" },
+      { id: "zoomIn", label: "Увеличить", hint: "Ctrl+=", icon: "zoomIn" },
+      { id: "zoomReset", label: "Сбросить масштаб", hint: "Ctrl+0", icon: "zoomReset" },
+      { id: "sep3", label: "", separator: true },
+      {
+        id: "bookmarkBar",
+        label: showBookmarkBar ? "Скрыть панель закладок" : "Показать панель закладок",
+        icon: "bookmarkBar",
+      },
+      { id: "settings", label: "Настройки", icon: "settings" },
+    ],
+    [zoomPercent, showBookmarkBar, tabCount]
+  );
+
+  const toggleMenu = () => {
+    const rect = menuButtonRef.current?.getBoundingClientRect();
+    if (!rect) return;
+    const width = 258;
+    openMenu(menuEntries, { left: rect.right - width, top: rect.bottom + 4 }, width);
+  };
 
   return (
     <div className="velo-toolbar">
@@ -304,32 +311,14 @@ export const AddressBar: React.FC<AddressBarProps> = ({
 
       <button
         ref={menuButtonRef}
-        className={`velo-icon-btn ${menuAnchor ? "active" : ""}`}
-        onClick={() => (menuAnchor ? closeMenu() : openMenu())}
+        className="velo-icon-btn"
+        onClick={toggleMenu}
         title="Меню VELO"
         aria-label="Меню браузера"
         aria-haspopup="menu"
-        aria-expanded={Boolean(menuAnchor)}
       >
         <MoreVertical size={16} />
       </button>
-
-      {menuAnchor && (
-        <Popover
-          anchor={{
-            x: menuAnchor.x,
-            y: menuAnchor.y,
-            width: menuAnchor.width,
-            height: menuAnchor.height,
-          }}
-          placement="bottom-end"
-          minWidth={258}
-          label="Меню браузера"
-          onClose={closeMenu}
-        >
-          {menu}
-        </Popover>
-      )}
     </div>
   );
 };

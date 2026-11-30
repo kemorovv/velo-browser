@@ -1,8 +1,9 @@
 import React, { useCallback, useRef, useState } from "react";
-import { Plus, X, Minus, Square, Shield, Copy, RotateCw, Globe, Columns2 } from "lucide-react";
+import { Plus, X, Minus, Square, Shield, Copy, Globe } from "lucide-react";
 import type { TabInfo } from "../types/browser";
 import { api } from "../services/tauriApi";
-import { Popover, MenuItem, MenuSeparator } from "./ui/Popover";
+import { useOverlayMenu } from "../hooks/useOverlayMenu";
+import type { MenuEntry } from "../menu/MenuSurface";
 import veloIcon from "../assets/velo-icon.png";
 
 interface TabBarProps {
@@ -21,7 +22,6 @@ interface TabBarProps {
 interface ContextState {
   tabId: string;
   tab: TabInfo;
-  anchor: { x: number; y: number; width: number; height: number };
 }
 
 /** Extracts the bare host so we can look up a cached favicon. */
@@ -70,9 +70,11 @@ export const TabBar: React.FC<TabBarProps> = ({
 }) => {
   const [dragIndex, setDragIndex] = useState<number | null>(null);
   const [dropIndex, setDropIndex] = useState<number | null>(null);
-  const [context, setContext] = useState<ContextState | null>(null);
   const [closing, setClosing] = useState<Set<string>>(new Set());
   const timers = useRef<Map<string, number>>(new Map());
+  // Which tab the open menu belongs to. A ref keeps the menu callback stable
+  // without re-creating it on every context change.
+  const contextRef = useRef<ContextState | null>(null);
 
   /**
    * Plays the collapse animation before the tab actually disappears, so closing
@@ -99,6 +101,56 @@ export const TabBar: React.FC<TabBarProps> = ({
     },
     [onCloseTab]
   );
+
+  const handleMenuSelect = useCallback(
+    (entryId: string) => {
+      const current = contextRef.current;
+      if (!current) return;
+      switch (entryId) {
+        case "duplicate":
+          onDuplicateTab(current.tabId);
+          break;
+        case "reload":
+          onReloadTab(current.tabId);
+          break;
+        case "newTabRight":
+          onNewTab();
+          break;
+        case "closeOthers":
+          onCloseOtherTabs(current.tabId);
+          break;
+        case "close":
+          closeWithAnimation(current.tabId);
+          break;
+        default:
+          break;
+      }
+    },
+    [onDuplicateTab, onReloadTab, onNewTab, onCloseOtherTabs, closeWithAnimation]
+  );
+
+  const { open: openMenu } = useOverlayMenu(handleMenuSelect);
+
+  const openContextMenu = (tab: TabInfo, rect: DOMRect) => {
+    const next = { tabId: tab.id, tab };
+    contextRef.current = next;
+
+    const width = 236;
+    const entries: MenuEntry[] = [
+      { id: "duplicate", label: "Дублировать вкладку", icon: "duplicate" },
+      { id: "reload", label: "Перезагрузить", hint: "Ctrl+R", icon: "reload" },
+      { id: "newTabRight", label: "Новая вкладка справа", icon: "newTabRight" },
+      { id: "sep1", label: "", separator: true },
+      {
+        id: "closeOthers",
+        label: "Закрыть другие вкладки",
+        icon: "closeOthers",
+        disabled: tabs.length < 2,
+      },
+      { id: "close", label: "Закрыть вкладку", hint: "Ctrl+W", icon: "close", danger: true },
+    ];
+    openMenu(entries, { left: rect.left, top: rect.bottom + 4 }, width);
+  };
 
   return (
     <div
@@ -142,15 +194,7 @@ export const TabBar: React.FC<TabBarProps> = ({
               }}
               onContextMenu={(e) => {
                 e.preventDefault();
-                const rect = e.currentTarget.getBoundingClientRect();
-                setContext({
-                  tabId: tab.id,
-                  tab,
-                  // Anchor the context menu to the tab itself rather than the
-                  // pointer. Pointer coordinates can land at the very top edge
-                  // and cause the menu to flip above the tab strip.
-                  anchor: { x: rect.left, y: rect.top, width: rect.width, height: rect.height },
-                });
+                openContextMenu(tab, e.currentTarget.getBoundingClientRect());
               }}
               className={[
                 "velo-tab",
@@ -225,62 +269,6 @@ export const TabBar: React.FC<TabBarProps> = ({
           <X size={14} />
         </button>
       </div>
-
-      {context && (
-        <Popover
-          anchor={context.anchor}
-          placement="bottom-start"
-          minWidth={232}
-          label="Действия с вкладкой"
-          onClose={() => setContext(null)}
-        >
-          <MenuItem
-            icon={<Copy size={14} />}
-            label="Дублировать вкладку"
-            onSelect={() => {
-              onDuplicateTab(context.tabId);
-              setContext(null);
-            }}
-          />
-          <MenuItem
-            icon={<RotateCw size={14} />}
-            label="Перезагрузить"
-            hint="Ctrl+R"
-            onSelect={() => {
-              onReloadTab(context.tabId);
-              setContext(null);
-            }}
-          />
-          <MenuItem
-            icon={<Columns2 size={14} />}
-            label="Новая вкладка справа"
-            onSelect={() => {
-              onNewTab();
-              setContext(null);
-            }}
-          />
-          <MenuSeparator />
-          <MenuItem
-            icon={<X size={14} />}
-            label="Закрыть другие вкладки"
-            disabled={tabs.length < 2}
-            onSelect={() => {
-              onCloseOtherTabs(context.tabId);
-              setContext(null);
-            }}
-          />
-          <MenuItem
-            icon={<X size={14} />}
-            label="Закрыть вкладку"
-            hint="Ctrl+W"
-            danger
-            onSelect={() => {
-              closeWithAnimation(context.tabId);
-              setContext(null);
-            }}
-          />
-        </Popover>
-      )}
     </div>
   );
 };

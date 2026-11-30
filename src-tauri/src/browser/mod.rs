@@ -32,6 +32,11 @@ pub struct AppState {
     pub privacy: Mutex<PrivacyManager>,
     pub chrome_height: Mutex<f64>,
     pub vault: Mutex<VaultState>,
+    /// Request id of the currently open overlay menu, if any.
+    pub menu_request: Mutex<Option<String>>,
+    /// When the overlay menu was last shown, used to ignore the focus loss that
+    /// can arrive while the window is still being raised.
+    pub menu_shown_at: Mutex<Option<std::time::Instant>>,
 }
 
 impl AppState {
@@ -47,6 +52,8 @@ impl AppState {
             privacy: Mutex::new(privacy),
             chrome_height: Mutex::new(112.0),
             vault: Mutex::new(VaultState::default()),
+            menu_request: Mutex::new(None),
+            menu_shown_at: Mutex::new(None),
         })
     }
 }

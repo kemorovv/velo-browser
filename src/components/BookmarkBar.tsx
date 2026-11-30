@@ -1,8 +1,9 @@
-import React, { useState } from "react";
-import { Globe, X, ExternalLink, Copy } from "lucide-react";
+import React, { useCallback, useRef } from "react";
+import { Globe } from "lucide-react";
 import type { Bookmark } from "../types/browser";
-import { Popover, MenuItem, MenuSeparator } from "./ui/Popover";
+import { useOverlayMenu } from "../hooks/useOverlayMenu";
 import { useToast } from "./ui/Toast";
+import type { MenuEntry } from "../menu/MenuSurface";
 
 interface BookmarkBarProps {
   bookmarks: Bookmark[];
@@ -18,7 +19,39 @@ export const BookmarkBar: React.FC<BookmarkBarProps> = ({
   onDelete,
 }) => {
   const toast = useToast();
-  const [context, setContext] = useState<{ bm: Bookmark; rect: DOMRect } | null>(null);
+  const activeRef = useRef<Bookmark | null>(null);
+
+  const handleMenuSelect = useCallback(
+    (entryId: string) => {
+      const bm = activeRef.current;
+      if (!bm) return;
+      if (entryId === "open") {
+        onOpenUrl(bm.url);
+      } else if (entryId === "copyLink") {
+        navigator.clipboard
+          .writeText(bm.url)
+          .then(() => toast.success("Адрес скопирован."))
+          .catch((e) => toast.error(`Не удалось скопировать: ${e}`));
+      } else if (entryId === "delete") {
+        onDelete(bm.id);
+      }
+    },
+    [onOpenUrl, onDelete, toast]
+  );
+
+  const { open: openMenu } = useOverlayMenu(handleMenuSelect);
+
+  const openContextMenu = (bm: Bookmark, rect: DOMRect) => {
+    activeRef.current = bm;
+    const width = 224;
+    const entries: MenuEntry[] = [
+      { id: "open", label: "Открыть в этой вкладке", icon: "open" },
+      { id: "copyLink", label: "Копировать адрес", icon: "copyLink" },
+      { id: "sep1", label: "", separator: true },
+      { id: "delete", label: "Удалить закладку", icon: "delete", danger: true },
+    ];
+    openMenu(entries, { left: rect.left, top: rect.bottom + 4 }, width);
+  };
 
   const barItems = bookmarks.filter((b) => b.folderId === "bar");
   if (barItems.length === 0) return null;
@@ -38,7 +71,7 @@ export const BookmarkBar: React.FC<BookmarkBarProps> = ({
           }}
           onContextMenu={(e) => {
             e.preventDefault();
-            setContext({ bm, rect: new DOMRect(e.clientX, e.clientY, 0, 0) });
+            openContextMenu(bm, e.currentTarget.getBoundingClientRect());
           }}
           title={bm.url}
         >
@@ -46,53 +79,6 @@ export const BookmarkBar: React.FC<BookmarkBarProps> = ({
           <span>{bm.title}</span>
         </button>
       ))}
-
-      {context && (
-        <Popover
-          anchor={{
-            x: context.rect.x,
-            y: context.rect.y,
-            width: context.rect.width,
-            height: context.rect.height,
-          }}
-          placement="bottom-start"
-          minWidth={220}
-          label="Действия с закладкой"
-          onClose={() => setContext(null)}
-        >
-          <MenuItem
-            icon={<ExternalLink size={14} />}
-            label="Открыть в этой вкладке"
-            onSelect={() => {
-              onOpenUrl(context.bm.url);
-              setContext(null);
-            }}
-          />
-          <MenuItem
-            icon={<Copy size={14} />}
-            label="Копировать адрес"
-            onSelect={async () => {
-              try {
-                await navigator.clipboard.writeText(context.bm.url);
-                toast.success("Адрес скопирован.");
-              } catch (e) {
-                toast.error(`Не удалось скопировать: ${e}`);
-              }
-              setContext(null);
-            }}
-          />
-          <MenuSeparator />
-          <MenuItem
-            icon={<X size={14} />}
-            label="Удалить закладку"
-            danger
-            onSelect={() => {
-              onDelete(context.bm.id);
-              setContext(null);
-            }}
-          />
-        </Popover>
-      )}
     </div>
   );
 };

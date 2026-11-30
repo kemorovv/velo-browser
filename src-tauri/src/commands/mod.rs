@@ -2,6 +2,7 @@ use crate::bookmarks::{self, Bookmark, BookmarkFolder, BookmarkTree};
 use crate::browser::{self, AppState, RuntimeInfo};
 use crate::downloads::{self, DownloadItem};
 use crate::history::{self, HistoryEntry, QuickAccessItem};
+use crate::menu::{self, MenuEntry};
 use crate::navigation::{self, ResolvedTarget, SearchEngine};
 use crate::profile_bundle::{self, ImportResult};
 use crate::settings::{self, BrowserSettings};
@@ -700,6 +701,29 @@ pub fn get_site_diagnostics(state: State<'_, AppState>, host: String) -> SiteDia
         regular_storage: true,
         recommendation,
     }
+}
+
+#[tauri::command]
+pub async fn show_menu(
+    app: AppHandle,
+    request_id: String,
+    x: f64,
+    y: f64,
+    width: f64,
+    entries: Vec<MenuEntry>,
+) -> Result<(), String> {
+    menu::show(&app, request_id, x, y, width, entries)
+}
+
+#[tauri::command]
+pub fn hide_menu(app: AppHandle) {
+    menu::hide(&app);
+}
+
+/// Invoked by the menu surface itself when a row is chosen.
+#[tauri::command]
+pub fn menu_select(app: AppHandle, entry_id: String) {
+    menu::select(&app, &entry_id);
 }
 
 #[tauri::command]

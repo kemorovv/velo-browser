@@ -118,6 +118,20 @@ export const api = {
   getFavicons: (hosts: string[]) => invoke<[string, string][]>("get_favicons", { hosts }),
   cacheFavicon: (host: string, data: string) => invoke<void>("cache_favicon", { host, data }),
 
+  // Overlay menu window. The menu is a separate native window so it can float
+  // above the website webview instead of being covered by it.
+  showMenu: (
+    requestId: string,
+    x: number,
+    y: number,
+    width: number,
+    entries: Array<{ id: string; label: string; hint?: string | null; icon?: string | null; danger?: boolean; disabled?: boolean; separator?: boolean }>
+  ) => invoke<void>("show_menu", { requestId, x, y, width, entries }),
+  hideMenu: () => invoke<void>("hide_menu"),
+  menuSelect: (entryId: string) => invoke<void>("menu_select", { entryId }),
+  onMenuSelect: (cb: (payload: { requestId: string; entryId: string }) => void): Promise<UnlistenFn> =>
+    listen<{ requestId: string; entryId: string }>("velo:menu-select", (e) => cb(e.payload)),
+
   // Events
   onTabsUpdated: (cb: (snap: TabsSnapshot) => void): Promise<UnlistenFn> =>
     listen<TabsSnapshot>("velo:tabs-updated", (e) => cb(e.payload)),

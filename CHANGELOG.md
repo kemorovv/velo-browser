@@ -2,6 +2,25 @@
 
 All notable changes to VELO Browser follow [Semantic Versioning](https://semver.org/).
 
+## [1.3.0] - 2026-12-01
+
+### Changed
+- **Dropdown menus now float above the page, like Edge.** Previously the menu was
+  drawn inside the chrome webview, which a native site webview always covers; the
+  1.2.2 workaround reserved space in the layout, which pushed the page down and
+  left an empty strip. Menus are now rendered in a dedicated frameless,
+  always-on-top window sized exactly to the panel (`src-tauri/src/menu.rs`,
+  `src/menu/MenuSurface.tsx`). The page underneath no longer moves or reflows.
+- Menu window is positioned in screen coordinates, clamped to the monitor work
+  area, and closed on focus loss, Escape, or row selection.
+- Removed the chrome-height reservation introduced in 1.2.2, since menus no
+  longer live inside the chrome webview.
+
+### Added
+- Menu rows support separators, disabled state, danger styling, shortcut hints,
+  keyboard navigation (arrows/Enter/Escape) and theme matching for all five themes.
+- Rust unit tests for panel height calculation.
+
 ## [1.2.2] - 2026-11-28
 
 ### Fixed

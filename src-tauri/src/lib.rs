@@ -4,6 +4,7 @@ pub mod commands;
 pub mod database;
 pub mod downloads;
 pub mod history;
+pub mod menu;
 pub mod navigation;
 pub mod privacy;
 pub mod profile_bundle;
@@ -53,9 +54,13 @@ pub fn run() {
                 mgr.create_tab_entry(initial_url, false);
             }
 
-            let native_bg = native_background_color(
-                &state.settings.lock().unwrap_or_else(|e| e.into_inner()).theme,
-            );
+            let theme_for_bg = state
+                .settings
+                .lock()
+                .unwrap_or_else(|e| e.into_inner())
+                .theme
+                .clone();
+            let native_bg = native_background_color(&theme_for_bg);
             app.manage(state);
 
             // Create frameless main window hosting `chrome-ui` and independent WebView2 tabs
@@ -81,6 +86,10 @@ pub fn run() {
                     browser::sync_layout(&handle_for_resize);
                 }
             });
+
+            // Dedicated always-on-top menu window so dropdowns can float above
+            // the native site webview instead of being covered by it.
+            menu::create(app.handle(), native_background_color(&theme_for_bg))?;
 
             Ok(())
         })
@@ -143,6 +152,9 @@ pub fn run() {
             commands::check_for_updates,
             commands::install_update,
             commands::get_site_diagnostics,
+            commands::show_menu,
+            commands::hide_menu,
+            commands::menu_select,
             commands::get_runtime_info,
         ])
         .build(tauri::generate_context!())

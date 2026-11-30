@@ -3,10 +3,12 @@
   "identifier": "default",
   "description": "Trusted VELO chrome UI permissions. External website webviews never receive these capabilities.",
   "windows": [
-    "main"
+    "main",
+    "velo-menu"
   ],
   "webviews": [
-    "chrome-ui"
+    "chrome-ui",
+    "menu-ui"
   ],
   "permissions": [
     "core:default",

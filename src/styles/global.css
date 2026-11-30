@@ -978,6 +978,55 @@ button {
   border-radius: var(--velo-radius-sm);
 }
 
+/* Overlay menu window -------------------------------------------------------
+ * The dropdown is rendered in its own always-on-top window so it can float
+ * above the native website webview. That window is sized exactly to the panel,
+ * so the surface fills it edge to edge with no margins.
+ */
+html:has(body .velo-menu-surface),
+body:has(.velo-menu-surface),
+#root:has(.velo-menu-surface) {
+  background: transparent;
+}
+
+.velo-menu-surface {
+  position: fixed;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 6px;
+  background: var(--velo-surface);
+  border: 1px solid var(--velo-border);
+  border-radius: 10px;
+  box-shadow: var(--velo-shadow-md);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  animation: velo-menu-surface-in 110ms var(--velo-ease-out) both;
+  will-change: opacity, transform;
+}
+
+@keyframes velo-menu-surface-in {
+  from {
+    opacity: 0;
+    transform: translateY(-3px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.velo-menu-surface .velo-menu-item.is-active {
+  background: var(--velo-surface-secondary);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .velo-menu-surface {
+    animation: none;
+  }
+}
+
 /* ==========================================================================
    Press feedback
    --------------------------------------------------------------------------
